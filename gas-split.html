@@ -126,6 +126,22 @@
   details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
   #calcBtn { font-size: 1rem; padding: 10px 22px; }
   .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  #modalOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 24, 30, 0.5);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  #modalOverlay.open { display: flex; }
+  #modalOverlay .card { max-width: 380px; width: 100%; margin: 0; max-height: 90vh; overflow-y: auto; }
+  #modalOverlay label { margin-top: 8px; }
+  #modalOverlay input[type=text] { width: 100%; }
+  .role-choice { display: flex; gap: 16px; margin: 4px 0 10px; font-size: 0.9rem; color: var(--text); }
+  .role-choice label { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 0.9rem; color: var(--text); }
 </style>
 </head>
 <body>
@@ -242,6 +258,13 @@
     </details>
   </div>
 
+</div>
+
+<div id="modalOverlay">
+  <div class="card">
+    <h3 id="modalTitle" style="margin-top:0;"></h3>
+    <div id="modalBody"></div>
+  </div>
 </div>
 
 <script type="module">
@@ -390,9 +413,13 @@ function setSyncStatus(text) {
   if (el) el.textContent = text;
 }
 let sharedSaveTimer = null;
+let sharedStateLoadedPromise = null;
 function queueSharedSave() {
   clearTimeout(sharedSaveTimer);
   sharedSaveTimer = setTimeout(async () => {
+    // 初回のクラウド読み込みが終わるまで待ってから保存する(先に保存すると、
+    // まだ空のローカルデータでクラウドの共有履歴を上書きしてしまうため)
+    if (sharedStateLoadedPromise) { try { await sharedStateLoadedPromise; } catch (e) { /* ignore */ } }
     setSyncStatus("共有データ: 保存中...");
     try {
       await setDoc(SHARED_DOC, sharedFields());
@@ -667,18 +694,76 @@ async function computeReturnResult(insuranceAmount) {
   return { cars, errors, settlement: computeSettlement(cars) };
 }
 
+// ===================== モーダル(prompt/confirmの代わり。一部のブラウザ内ブラウザでネイティブダイアログが動かないため) =====================
+let currentModalSubmit = null;
+function openModal(title, bodyHtml, onSubmit) {
+  currentModalSubmit = onSubmit;
+  document.getElementById("modalTitle").textContent = title;
+  document.getElementById("modalBody").innerHTML = bodyHtml;
+  document.getElementById("modalOverlay").classList.add("open");
+}
+function closeModal() {
+  document.getElementById("modalOverlay").classList.remove("open");
+  currentModalSubmit = null;
+}
+
 // ===================== 人物追加フロー =====================
-function addNewPersonFlow() {
-  const name = prompt("新しい人の名前(通称可)を入力してください");
-  if (!name) return null;
-  const isPlayer = confirm("プレイヤーですか?\nOK = プレイヤー / キャンセル = マネージャー");
-  const address = prompt("自宅の住所または最寄り駅を入力してください(帰りの経路計算に使用。後で「詳細設定」から編集できます)") || "";
-  let id = name, n = 2;
-  while (getRoster().find(p => p.id === id)) { id = name + "_" + n; n++; }
-  const person = { id, name, nickname: "", address, role: isPlayer ? "player" : "manager" };
-  state.customPeople.push(person);
-  saveState();
-  return id;
+function openAddPersonModal(onDone) {
+  const bodyHtml = `
+    <label>名前(通称可)</label>
+    <input type="text" id="modalName">
+    <div class="role-choice">
+      <label><input type="radio" name="modalRole" value="player" checked> プレイヤー</label>
+      <label><input type="radio" name="modalRole" value="manager"> マネージャー</label>
+    </div>
+    <label>住所・最寄り駅(帰りの経路計算に使用。後で詳細設定から編集できます)</label>
+    <input type="text" id="modalAddress">
+    <p class="hint" id="modalError" style="display:none; color:var(--bad);">名前を入力してください</p>
+    <div class="actions" style="margin-top:14px;">
+      <button type="button" id="modalSubmitBtn">追加する</button>
+      <button type="button" class="secondary" id="modalCancelBtn">キャンセル</button>
+    </div>
+  `;
+  openModal("新しい人を追加", bodyHtml, () => {
+    const name = document.getElementById("modalName").value.trim();
+    if (!name) { document.getElementById("modalError").style.display = "block"; return; }
+    const role = document.querySelector('input[name="modalRole"]:checked').value;
+    const address = document.getElementById("modalAddress").value.trim();
+    let id = name, n = 2;
+    while (getRoster().find(p => p.id === id)) { id = name + "_" + n; n++; }
+    const person = { id, name, nickname: "", address, role };
+    state.customPeople.push(person);
+    saveState();
+    closeModal();
+    onDone(id);
+  });
+}
+
+function openAddRiderModal(leg, carIdx) {
+  const bodyHtml = `
+    <label>追加する人の名前(通称可)</label>
+    <input type="text" id="modalRiderName">
+    <p class="hint" id="modalError" style="display:none; color:var(--bad);">名前を入力してください</p>
+    <div class="actions" style="margin-top:14px;">
+      <button type="button" id="modalSubmitBtn">追加する</button>
+      <button type="button" class="secondary" id="modalCancelBtn">キャンセル</button>
+    </div>
+  `;
+  openModal("同乗者を追加", bodyHtml, () => {
+    const name = document.getElementById("modalRiderName").value.trim();
+    if (!name) { document.getElementById("modalError").style.display = "block"; return; }
+    const norm = normalizeToken(name);
+    let entry;
+    if (IGNORE_TOKENS.includes(norm)) entry = { token: name, status: "ignored", resolvedId: null };
+    else {
+      const m = matchPerson(name, getRoster(), state.aliasMap);
+      entry = { token: name, status: m.status, resolvedId: m.resolvedId || null };
+    }
+    carsArrFor(leg)[carIdx].riders.push(entry);
+    saveState();
+    closeModal();
+    renderAll();
+  });
 }
 
 // ===================== レンダリング =====================
@@ -1042,23 +1127,35 @@ function attachTableEvents(container) {
     if (t.matches(".driver-select")) {
       const leg = t.dataset.leg, carIdx = t.dataset.car;
       const c = carsArrFor(leg)[carIdx];
-      let val = t.value;
-      if (val === "__new__") { const newId = addNewPersonFlow(); val = newId || ""; }
+      const val = t.value;
+      if (val === "__new__") {
+        openAddPersonModal(newId => {
+          c.driverId = newId;
+          if (c.driverToken) state.aliasMap[normalizeToken(c.driverToken)] = newId;
+          saveState(); renderAll();
+        });
+        renderAll();
+        return;
+      }
       c.driverId = val || null;
       if (val && c.driverToken) state.aliasMap[normalizeToken(c.driverToken)] = val;
       saveState(); renderAll();
     } else if (t.matches(".rider-select")) {
       const leg = t.dataset.leg, carIdx = t.dataset.car, riderIdx = t.dataset.rider;
       const r = carsArrFor(leg)[carIdx].riders[riderIdx];
-      let val = t.value;
+      const val = t.value;
+      if (val === "__new__") {
+        openAddPersonModal(newId => {
+          r.resolvedId = newId; r.status = "manual";
+          state.aliasMap[normalizeToken(r.token)] = newId;
+          saveState(); renderAll();
+        });
+        renderAll();
+        return;
+      }
       if (val === "__ignore__") { r.status = "ignored"; r.resolvedId = null; }
-      else if (val === "__new__") {
-        const newId = addNewPersonFlow();
-        if (newId) { r.resolvedId = newId; r.status = "manual"; state.aliasMap[normalizeToken(r.token)] = newId; }
-      } else if (val) {
-        r.resolvedId = val; r.status = "manual";
-        state.aliasMap[normalizeToken(r.token)] = val;
-      } else { r.resolvedId = null; }
+      else if (val) { r.resolvedId = val; r.status = "manual"; state.aliasMap[normalizeToken(r.token)] = val; }
+      else { r.resolvedId = null; }
       saveState(); renderAll();
     } else if (t.matches(".meri-select")) {
       const leg = t.dataset.leg, carIdx = t.dataset.car, riderIdx = t.dataset.rider;
@@ -1071,17 +1168,7 @@ function attachTableEvents(container) {
     const t = e.target;
     if (t.matches(".rider-add-btn")) {
       const leg = t.dataset.leg, carIdx = t.dataset.car;
-      const name = prompt("追加する人の名前(通称可)を入力してください");
-      if (!name) return;
-      const norm = normalizeToken(name);
-      let entry;
-      if (IGNORE_TOKENS.includes(norm)) entry = { token: name, status: "ignored", resolvedId: null };
-      else {
-        const m = matchPerson(name, getRoster(), state.aliasMap);
-        entry = { token: name, status: m.status, resolvedId: m.resolvedId || null };
-      }
-      carsArrFor(leg)[carIdx].riders.push(entry);
-      saveState(); renderAll();
+      openAddRiderModal(leg, carIdx);
     } else if (t.matches(".rider-remove")) {
       const leg = t.dataset.leg, carIdx = t.dataset.car, riderIdx = Number(t.dataset.rider);
       carsArrFor(leg)[carIdx].riders.splice(riderIdx, 1);
@@ -1152,6 +1239,11 @@ function init() {
     }
   });
 
+  document.getElementById("modalOverlay").addEventListener("click", e => {
+    if (e.target.id === "modalOverlay" || e.target.id === "modalCancelBtn") { closeModal(); return; }
+    if (e.target.id === "modalSubmitBtn" && currentModalSubmit) currentModalSubmit();
+  });
+
   document.getElementById("resetBtn").addEventListener("click", () => {
     document.getElementById("resetBtn").style.display = "none";
     document.getElementById("resetConfirmBtn").style.display = "";
@@ -1209,7 +1301,7 @@ function init() {
 
   renderAll();
   renderHistory();
-  loadSharedState();
+  sharedStateLoadedPromise = loadSharedState();
 }
 document.addEventListener("DOMContentLoaded", init);
 </script>
