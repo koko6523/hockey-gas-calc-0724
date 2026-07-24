@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>アイスホッケー部 配車ガソリン代精算</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --border: #dde2e8;
+    --text: #1c2733;
+    --muted: #6b7684;
+    --accent: #2563eb;
+    --accent-dark: #1d4ed8;
+    --ok: #178a4c;
+    --ok-bg: #e6f6ed;
+    --warn: #9a6b00;
+    --warn-bg: #fff6df;
+    --bad: #b3261e;
+    --bad-bg: #fdeaea;
+    --ignored-bg: #eceff2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding-bottom: 60px;
+  }
+  header {
+    background: var(--accent);
+    color: white;
+    padding: 20px 16px;
+  }
+  header h1 { margin: 0 0 4px; font-size: 1.3rem; }
+  header p { margin: 0; font-size: 0.85rem; opacity: 0.9; }
+  .container { max-width: 900px; margin: 0 auto; padding: 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2 { margin-top: 0; font-size: 1.05rem; }
+  .card h3 { font-size: 0.95rem; color: var(--muted); margin-bottom: 4px; }
+  .hint { font-size: 0.82rem; color: var(--muted); margin: 4px 0 10px; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+  input[type=number], input[type=text], select, textarea {
+    font-size: 0.95rem;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: white;
+    color: var(--text);
+    font-family: inherit;
+  }
+  textarea { width: 100%; min-height: 110px; resize: vertical; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+  .row > div { flex: 1; min-width: 180px; }
+  button {
+    font-size: 0.9rem;
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: white;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent-dark); }
+  button.secondary { background: white; color: var(--accent); }
+  button.secondary:hover { background: #eef2ff; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.small { padding: 3px 8px; font-size: 0.78rem; }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 8px; }
+  table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 0.88rem; }
+  table th, table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+  table th { background: #f0f2f5; font-weight: 600; }
+  .raw-line { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+  .route-order { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 16px;
+    padding: 2px 6px 2px 2px;
+    margin: 2px 3px 2px 0;
+    border: 1.5px solid var(--border);
+  }
+  .chip select { border: none; background: transparent; font-size: 0.85rem; padding: 2px; }
+  .chip-ok { border-color: var(--ok); background: var(--ok-bg); }
+  .chip-warn { border-color: var(--warn); background: var(--warn-bg); }
+  .chip-bad { border-color: var(--bad); background: var(--bad-bg); }
+  .chip-ignored { border-color: var(--border); background: var(--ignored-bg); color: var(--muted); padding: 3px 8px; }
+  .badge { font-size: 0.68rem; background: #444; color: white; border-radius: 4px; padding: 1px 4px; }
+  .rider-add-btn { font-size: 0.75rem; padding: 3px 7px; margin-left: 4px; }
+  .car-remove-btn, .history-delete-btn { font-size: 0.75rem; padding: 3px 7px; background: white; color: var(--bad); border-color: var(--bad); }
+  .history-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .history-card-header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .history-card-total { font-weight: 700; }
+  .empty-state { color: var(--muted); font-size: 0.88rem; padding: 10px 0; }
+  #issuesBanner {
+    display: none;
+    background: var(--bad-bg);
+    border: 1px solid var(--bad);
+    color: var(--bad);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: 0.85rem;
+  }
+  #issuesBanner ul { margin: 6px 0 0; padding-left: 20px; }
+  .positive { color: var(--ok); font-weight: 600; }
+  .negative { color: var(--bad); font-weight: 600; }
+  .balance-check { font-size: 0.78rem; color: var(--muted); }
+  .error { color: var(--bad); font-size: 0.85rem; }
+  .maps-status { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
+  details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+  #calcBtn { font-size: 1rem; padding: 10px 22px; }
+  .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>アイスホッケー部 配車ガソリン代精算</h1>
+  <p>行き・帰りの配車テキストを貼り付けるだけで、車ごとの走行距離とガソリン代からプレイヤーの精算額を自動計算します。</p>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>基本設定</h2>
+    <div class="row">
+      <div>
+        <label for="priceRegular">レギュラー単価(円/L)</label>
+        <input type="number" id="priceRegular" min="0" step="1">
+      </div>
+      <div>
+        <label for="priceHighOctane">ハイオク単価(円/L)</label>
+        <input type="number" id="priceHighOctane" min="0" step="1">
+      </div>
+      <div>
+        <label for="priceDiesel">軽油単価(円/L)</label>
+        <input type="number" id="priceDiesel" min="0" step="1">
+      </div>
+      <div>
+        <label for="rinkSelect">行き先リンク(行きの目的地)</label>
+        <select id="rinkSelect"></select>
+      </div>
+      <div>
+        <label>出発地</label>
+        <input type="text" value="東京医科大学" disabled>
+      </div>
+      <div>
+        <label for="dateInput">日付</label>
+        <input type="date" id="dateInput">
+      </div>
+    </div>
+    <p class="hint">運転手ごとの燃料種別(レギュラー/ハイオク/軽油)に応じて、単価が自動的に使い分けられます。</p>
+    <p class="maps-status" id="mapsStatus">Google Maps: 読み込み中...</p>
+    <p class="maps-status" id="syncStatus">共有データ: 読み込み中...</p>
+  </div>
+
+  <div class="card">
+    <h2>行き(大学 → リンク)の配車テキスト</h2>
+    <p class="hint">全員が東京医科大学から同じリンクへ向かうため、走行距離は共通です(車の燃費だけが異なります)。「〇〇さん車 △△さん」形式で貼り付けてください。</p>
+    <textarea id="outboundTextarea" placeholder="例)&#10;直記さん車　凛さん&#10;史弥車&#10;洋大車　あいさん"></textarea>
+    <div class="actions" style="margin-top:8px;">
+      <button type="button" id="outboundParseBtn">解析する</button>
+      <span class="hint" style="margin:0;">※解析すると下の表は貼り付けた内容から作り直されます</span>
+    </div>
+    <div id="outboundReview"></div>
+  </div>
+
+  <div class="card">
+    <h2>帰り(リンク → 各自の自宅)の配車テキスト</h2>
+    <p class="hint">運転手の自宅が必ず最後になるように経路を計算します。同乗者はプレイヤー・マネージャーどちらでも構いません(精算はプレイヤーのみ)。</p>
+    <textarea id="returnTextarea" placeholder="例)&#10;直記さん車　凛さん&#10;史弥車　マネ道具&#10;洋大車　あいさん　マネ道具"></textarea>
+    <div class="actions" style="margin-top:8px;">
+      <button type="button" id="returnParseBtn">解析する</button>
+      <span class="hint" style="margin:0;">※解析すると下の表は貼り付けた内容から作り直されます</span>
+    </div>
+    <div id="returnReview"></div>
+  </div>
+
+  <div id="issuesBanner"></div>
+
+  <div class="card">
+    <div class="actions">
+      <button type="button" id="calcBtn" disabled>計算する</button>
+      <span class="hint" style="margin:0;">未確定(黄色/赤色)の人がいると計算できません。表の中で人を選択するか「除外」してください。</span>
+    </div>
+  </div>
+
+  <div class="card" id="resultsSection" style="display:none;">
+    <h2>結果</h2>
+    <h3>行きの精算</h3>
+    <div id="outboundResult"></div>
+    <h3 style="margin-top:20px;">帰りの精算</h3>
+    <div id="returnResult"></div>
+    <h3 style="margin-top:20px;">合計(行き+帰り)</h3>
+    <div id="combinedResult"></div>
+  </div>
+
+  <div class="card" id="mapCard" style="display:none;">
+    <h2>経路の地図</h2>
+    <p class="hint" id="mapCaption"></p>
+    <div id="routeMap" style="width:100%; height:360px; border-radius:8px; overflow:hidden;"></div>
+  </div>
+
+  <div class="card">
+    <h2>保存履歴(日付ごとの合計)</h2>
+    <p class="hint">「計算する」を押すと、上で指定した日付の記録として自動的に保存されます(同じ日付で再計算すると上書きされます)。</p>
+    <h3>合計金額(保存されている全期間の精算額)</h3>
+    <div id="historyTotals"></div>
+    <h3 style="margin-top:20px;">日付ごとの記録</h3>
+    <div id="historyPanel"></div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>詳細設定(住所・燃費の編集、データのリセット)</summary>
+      <p class="hint">住所が未設定の人(みゆ等)や、運転手の燃費・燃料種別(レギュラー/ハイオク/軽油)を変更したい場合はここで入力してください。一度入力すれば次回以降も保存されます。</p>
+      <div id="rosterPanel"></div>
+      <p style="margin-top:16px;">
+        <button type="button" id="resetBtn" class="secondary">ローカルデータを全てリセット</button>
+        <button type="button" id="resetConfirmBtn" style="display:none; background:var(--bad); border-color:var(--bad);">本当に全て削除する</button>
+        <button type="button" id="resetCancelBtn" class="secondary" style="display:none;">キャンセル</button>
+      </p>
+      <p class="hint">
+        ※このページのGoogle Maps APIキーはページ内に直接埋め込まれています。部内利用のみを想定していますが、公開する場合はGoogle Cloud Consoleでリファラー制限をかけることを推奨します(file://で開く場合はリファラーが送られないため、制限を使うにはローカルサーバー経由での起動が必要です)。
+      </p>
+    </details>
+  </div>
+
+</div>
+
+<script type="module">
+// ===================== Firebase(全員で共有するデータの保存先) =====================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAjdXTzrUGeNcFWY4kAyjiCd9qgya8xQYk",
+  authDomain: "hockey-gasolin.firebaseapp.com",
+  projectId: "hockey-gasolin",
+  storageBucket: "hockey-gasolin.firebasestorage.app",
+  messagingSenderId: "309625109788",
+  appId: "1:309625109788:web:74e3538c3f44ba2c1f0ed9",
+};
+const firebaseApp = initializeApp(firebaseConfig);
+const firestoreDb = getFirestore(firebaseApp);
+const SHARED_DOC = doc(firestoreDb, "hockeyGas", "sharedState");
+
+// ===================== 定数・ロースター =====================
+const HOME_ORIGIN = "東京医科大学";
+const RINKS = [
+  "東京辰巳アイスアリーナ",
+  "ダイドードリンコアイスアリーナ",
+  "明治神宮外苑アイススケート場",
+  "BIGBOX東大和スケートセンター",
+  "埼玉アイスアリーナ",
+  "江戸川スポーツランド",
+];
+const DEFAULT_EFFICIENCY = 12;
+const IGNORE_TOKENS = ["マネ道具", "道具", "マネ"];
+const STORAGE_PREFIX = "hockeyGas.";
+
+const PLAYERS = [
+  { id: "上山凛", name: "上山凛", nickname: "まりん", address: "白金高輪", role: "player" },
+  { id: "祥聖", name: "祥聖", nickname: "しょうせい", address: "和光市", role: "player" },
+  { id: "瑛翔", name: "瑛翔", nickname: "えいしょう", address: "曙橋", role: "player" },
+  { id: "涼太", name: "涼太", nickname: "りょうた", address: "自由が丘", role: "player" },
+  { id: "佑生", name: "佑生", nickname: "ゆうき", address: "高田馬場", role: "player" },
+  { id: "皓", name: "皓", nickname: "こう", address: "川越", role: "player" },
+  { id: "航輝", name: "航輝", nickname: "こうき", address: "見沼代親水公園駅", role: "player" },
+  { id: "一輝", name: "一輝", nickname: "かずき", address: "葛西", role: "player" },
+  { id: "洋大", name: "洋大", nickname: "ようた", address: "田園調布駅", role: "player" },
+  { id: "修吾", name: "修吾", nickname: "しゅうご", address: "仙川駅", role: "player" },
+  { id: "史弥", name: "史弥", nickname: "ふみや", address: "東府中駅", role: "player" },
+  { id: "直記", name: "直記", nickname: "なおき", address: "武蔵浦和駅", role: "player" },
+  { id: "仁哉", name: "仁哉", nickname: "じんや", address: "登戸駅", role: "player" },
+  { id: "凛", name: "凛", nickname: "りん", address: "成増駅", role: "player" },
+  { id: "深井", name: "深井", nickname: "ふかい", address: "南千住駅付近", role: "player" },
+  { id: "秀", name: "秀", nickname: "秀一郎", address: "南千住駅付近", role: "player" },
+];
+
+const MANAGERS = [
+  { id: "すずの", name: "すずの", nickname: "", address: "中野坂上駅", role: "manager" },
+  { id: "さくら", name: "さくら", nickname: "", address: "武蔵浦和駅(埼玉県さいたま市南区沼影)", role: "manager" },
+  { id: "かこ", name: "かこ", nickname: "", address: "広尾駅(東京都渋谷区広尾)", role: "manager" },
+  { id: "あい", name: "あい", nickname: "", address: "多摩川駅(大田区田園調布)", role: "manager" },
+  { id: "影はるか", name: "影はるか", nickname: "", address: "学校付近", role: "manager" },
+  { id: "中はるか", name: "中はるか", nickname: "中はる", address: "葛西", role: "manager" },
+  { id: "さあや", name: "さあや", nickname: "", address: "若松河田", role: "manager" },
+  { id: "えま", name: "えま", nickname: "", address: "永田町", role: "manager" },
+  { id: "まひろ", name: "まひろ", nickname: "", address: "駒澤大学", role: "manager" },
+  { id: "めりい", name: "めりい", nickname: "", addressOptions: ["川越", "久米川"], role: "manager" },
+  { id: "にな", name: "にな", nickname: "", address: "自由が丘", role: "manager" },
+  { id: "あきこ", name: "あきこ", nickname: "", address: "立川", role: "manager" },
+  { id: "かれん", name: "かれん", nickname: "", address: "東大前", role: "manager" },
+  { id: "まお", name: "まお", nickname: "", address: "学校付近", role: "manager" },
+  { id: "みーはる", name: "みーはる", nickname: "", address: "朝霞台駅", role: "manager" },
+  { id: "みゆ", name: "みゆ", nickname: "", address: "", role: "manager" },
+  { id: "わかな", name: "わかな", nickname: "", address: "金沢文庫", role: "manager" },
+];
+
+// 運転手ごとの燃費(km/L)・燃料種別。表示専用のデフォルト値(詳細設定で上書き可能)。
+const DRIVER_FUEL_INFO = {
+  "凛": { efficiency: 7, fuelType: "ハイオク" },
+  "深井": { efficiency: 15, fuelType: "ハイオク" },
+  "仁哉": { efficiency: 15, fuelType: "レギュラー" },
+  "直記": { efficiency: 15, fuelType: "ハイオク" },
+  "洋大": { efficiency: 14, fuelType: "軽油" },
+  "修吾": { efficiency: 12, fuelType: "レギュラー" },
+  "史弥": { efficiency: 10, fuelType: "レギュラー" },
+  "一輝": { efficiency: 8.5, fuelType: "レギュラー" },
+  "航輝": { efficiency: 10, fuelType: "軽油" },
+  "皓": { efficiency: 22, fuelType: "レギュラー" },
+};
+
+const FUEL_TYPES = ["レギュラー", "ハイオク", "軽油"];
+const DEFAULT_PRICES = { "レギュラー": 170, "ハイオク": 181, "軽油": 150 };
+
+// 航輝は保険会社の都合で、車を出した日ごとに(片道/往復にかかわらず)ガソリン代とは別に保険代がかかる。
+const INSURANCE_DRIVER_ID = "航輝";
+const INSURANCE_FEE_PER_DAY = 1100;
+const INSURANCE_END_DATE = "2026-10-31";
+
+// ===================== 状態管理(localStorage) =====================
+function loadState() {
+  const get = (k, fallback) => {
+    const v = localStorage.getItem(STORAGE_PREFIX + k);
+    if (v == null) return fallback;
+    try { return JSON.parse(v); } catch (e) { return fallback; }
+  };
+  return {
+    efficiencyByDriver: get("efficiencyByDriver", {}),
+    fuelTypeOverrides: get("fuelTypeOverrides", {}),
+    aliasMap: get("aliasMap", {}),
+    customPeople: get("customPeople", []),
+    addressOverrides: get("addressOverrides", {}),
+    history: get("history", []),
+    prices: Object.assign({}, DEFAULT_PRICES, get("prices", {})),
+    selectedRink: localStorage.getItem(STORAGE_PREFIX + "lastRink") || RINKS[0],
+    addressChoice: {},
+    historyOpenDate: null,
+    historyDeleteArmed: null,
+    outboundCars: [],
+    returnCars: [],
+    results: null,
+  };
+}
+function saveState() {
+  localStorage.setItem(STORAGE_PREFIX + "efficiencyByDriver", JSON.stringify(state.efficiencyByDriver));
+  localStorage.setItem(STORAGE_PREFIX + "fuelTypeOverrides", JSON.stringify(state.fuelTypeOverrides));
+  localStorage.setItem(STORAGE_PREFIX + "aliasMap", JSON.stringify(state.aliasMap));
+  localStorage.setItem(STORAGE_PREFIX + "customPeople", JSON.stringify(state.customPeople));
+  localStorage.setItem(STORAGE_PREFIX + "addressOverrides", JSON.stringify(state.addressOverrides));
+  localStorage.setItem(STORAGE_PREFIX + "history", JSON.stringify(state.history));
+  localStorage.setItem(STORAGE_PREFIX + "prices", JSON.stringify(state.prices));
+  localStorage.setItem(STORAGE_PREFIX + "lastRink", state.selectedRink || "");
+  queueSharedSave();
+}
+
+// 共有データ(全員が同じ内容を見るためFirestoreに保存するフィールドのみ)
+function sharedFields() {
+  return {
+    efficiencyByDriver: state.efficiencyByDriver,
+    fuelTypeOverrides: state.fuelTypeOverrides,
+    aliasMap: state.aliasMap,
+    customPeople: state.customPeople,
+    addressOverrides: state.addressOverrides,
+    history: state.history,
+    prices: state.prices,
+    updatedAt: Date.now(),
+  };
+}
+function setSyncStatus(text) {
+  const el = document.getElementById("syncStatus");
+  if (el) el.textContent = text;
+}
+let sharedSaveTimer = null;
+function queueSharedSave() {
+  clearTimeout(sharedSaveTimer);
+  sharedSaveTimer = setTimeout(async () => {
+    setSyncStatus("共有データ: 保存中...");
+    try {
+      await setDoc(SHARED_DOC, sharedFields());
+      setSyncStatus("共有データ: 同期済み(全員に共有されています)");
+    } catch (e) {
+      console.error("Firestore save failed", e);
+      setSyncStatus("共有データ: 保存に失敗しました(ネット接続を確認してください。この端末には保存されています)");
+    }
+  }, 500);
+}
+async function loadSharedState() {
+  setSyncStatus("共有データ: 読み込み中...");
+  try {
+    const snap = await getDoc(SHARED_DOC);
+    if (snap.exists()) {
+      const data = snap.data();
+      state.efficiencyByDriver = data.efficiencyByDriver || {};
+      state.fuelTypeOverrides = data.fuelTypeOverrides || {};
+      state.aliasMap = data.aliasMap || {};
+      state.customPeople = data.customPeople || [];
+      state.addressOverrides = data.addressOverrides || {};
+      state.history = data.history || [];
+      state.prices = Object.assign({}, DEFAULT_PRICES, data.prices || {});
+      localStorage.setItem(STORAGE_PREFIX + "efficiencyByDriver", JSON.stringify(state.efficiencyByDriver));
+      localStorage.setItem(STORAGE_PREFIX + "fuelTypeOverrides", JSON.stringify(state.fuelTypeOverrides));
+      localStorage.setItem(STORAGE_PREFIX + "aliasMap", JSON.stringify(state.aliasMap));
+      localStorage.setItem(STORAGE_PREFIX + "customPeople", JSON.stringify(state.customPeople));
+      localStorage.setItem(STORAGE_PREFIX + "addressOverrides", JSON.stringify(state.addressOverrides));
+      localStorage.setItem(STORAGE_PREFIX + "history", JSON.stringify(state.history));
+      localStorage.setItem(STORAGE_PREFIX + "prices", JSON.stringify(state.prices));
+      renderAll();
+      renderHistory();
+    }
+    setSyncStatus("共有データ: 同期済み(全員に共有されています)");
+  } catch (e) {
+    console.error("Firestore load failed", e);
+    setSyncStatus("共有データ: 読み込みに失敗しました(ネット接続を確認してください。この端末の前回のデータで動作しています)");
+  }
+}
+let state = loadState();
+
+function getRoster() { return PLAYERS.concat(MANAGERS).concat(state.customPeople); }
+function getPerson(id) { return getRoster().find(p => p.id === id) || null; }
+function resolveAddress(id) {
+  if (state.addressOverrides[id]) return state.addressOverrides[id];
+  const p = getPerson(id);
+  if (!p) return "";
+  if (p.addressOptions) return state.addressChoice[id] || p.addressOptions[0];
+  return p.address || "";
+}
+function getEfficiency(id) {
+  if (!id) return DEFAULT_EFFICIENCY;
+  if (state.efficiencyByDriver[id] !== undefined) return state.efficiencyByDriver[id];
+  if (DRIVER_FUEL_INFO[id]) return DRIVER_FUEL_INFO[id].efficiency;
+  return DEFAULT_EFFICIENCY;
+}
+function getFuelType(id) {
+  if (!id) return "レギュラー";
+  if (state.fuelTypeOverrides[id]) return state.fuelTypeOverrides[id];
+  if (DRIVER_FUEL_INFO[id]) return DRIVER_FUEL_INFO[id].fuelType;
+  return "レギュラー";
+}
+function getPriceForFuelType(fuelType) {
+  return state.prices[fuelType] !== undefined ? state.prices[fuelType] : state.prices["レギュラー"];
+}
+
+// ===================== 文字列ユーティリティ =====================
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function normalizeToken(raw) {
+  return raw.normalize("NFKC").replace(/(さん|くん|ちゃん)$/, "").trim();
+}
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return dp[m][n];
+}
+
+// ===================== 名前マッチング =====================
+function matchPerson(rawToken, roster, aliasMap) {
+  const token = normalizeToken(rawToken);
+  if (!token) return { status: "none", resolvedId: null, candidates: [] };
+
+  if (aliasMap[token] && roster.find(p => p.id === aliasMap[token])) {
+    return { status: "alias", resolvedId: aliasMap[token], candidates: [aliasMap[token]] };
+  }
+
+  const exact = roster.filter(p => p.name === token || p.nickname === token);
+  if (exact.length === 1) return { status: "exact", resolvedId: exact[0].id, candidates: [exact[0].id] };
+  if (exact.length > 1) return { status: "ambiguous", resolvedId: null, candidates: exact.map(p => p.id) };
+
+  const sub = roster.filter(p =>
+    (p.name && (p.name.includes(token) || token.includes(p.name))) ||
+    (p.nickname && (p.nickname.includes(token) || token.includes(p.nickname)))
+  );
+  if (sub.length === 1) return { status: "high", resolvedId: sub[0].id, candidates: [sub[0].id] };
+  if (sub.length > 1) return { status: "ambiguous", resolvedId: null, candidates: sub.map(p => p.id) };
+
+  const threshold = token.length <= 2 ? 1 : 2;
+  let best = null, bestDist = Infinity;
+  roster.forEach(p => {
+    [p.name, p.nickname].filter(Boolean).forEach(cand => {
+      const d = levenshtein(token, cand);
+      if (d < bestDist) { bestDist = d; best = p; }
+    });
+  });
+  if (best && bestDist <= threshold) return { status: "fuzzy", resolvedId: best.id, candidates: [best.id] };
+
+  return { status: "none", resolvedId: null, candidates: [] };
+}
+
+// ===================== 配車テキスト解析 =====================
+function parseDispatchText(text) {
+  const roster = getRoster();
+  return text.split("\n").map(l => l.trim()).filter(Boolean).map(rawLine => {
+    const tokens = rawLine.split(/[\s　]+/).filter(Boolean);
+    const first = tokens[0] || "";
+    let driverToken = null;
+    if (first.endsWith("さん車")) driverToken = first.slice(0, first.length - 3);
+    else if (first.endsWith("車")) driverToken = first.slice(0, first.length - 1);
+
+    const riderTokens = driverToken !== null ? tokens.slice(1) : tokens;
+
+    let driverId = null;
+    if (driverToken) {
+      const m = matchPerson(driverToken, roster, state.aliasMap);
+      driverId = m.resolvedId || null;
+    }
+
+    const riders = riderTokens.map(tok => {
+      const norm = normalizeToken(tok);
+      if (IGNORE_TOKENS.includes(norm)) return { token: tok, status: "ignored", resolvedId: null };
+      const m = matchPerson(tok, roster, state.aliasMap);
+      return { token: tok, status: m.status, resolvedId: m.resolvedId || null };
+    });
+
+    return { rawLine, driverToken, driverId, riders };
+  });
+}
+
+// ===================== Google Maps =====================
+let mapsReady = false;
+let directionsService = null;
+window.onMapsReady = function () {
+  mapsReady = true;
+  directionsService = new google.maps.DirectionsService();
+  document.getElementById("mapsStatus").textContent = "Google Maps: 準備完了";
+  renderAll();
+};
+setTimeout(() => {
+  if (!mapsReady) {
+    document.getElementById("mapsStatus").textContent =
+      "Google Mapsの読み込みに失敗しました。ネット接続やAPIキー設定(リファラー制限など)を確認してください。";
+  }
+}, 8000);
+
+function directionsRoute(request) {
+  return new Promise((resolve, reject) => {
+    if (!directionsService) { reject(new Error("Google Mapsが未準備です")); return; }
+    directionsService.route(Object.assign({ travelMode: "DRIVING", region: "jp" }, request), (result, status) => {
+      if (status === "OK") resolve(result); else reject(new Error(status));
+    });
+  });
+}
+function sumLegDistances(result) {
+  return result.routes[0].legs.reduce((s, leg) => s + leg.distance.value, 0);
+}
+
+// ===================== 精算計算(純粋関数) =====================
+function computeCarCost(distanceMeters, efficiencyKmPerL, pricePerLiter) {
+  if (!efficiencyKmPerL) return 0;
+  return (distanceMeters / 1000 / efficiencyKmPerL) * pricePerLiter;
+}
+function computeSettlement(cars) {
+  const totalCost = cars.reduce((s, c) => s + c.cost, 0);
+  const participantIds = new Set();
+  cars.forEach(c => {
+    if (c.driverId) participantIds.add(c.driverId);
+    c.riderIds.forEach(id => participantIds.add(id));
+  });
+  const n = participantIds.size;
+  const fairShare = n > 0 ? totalCost / n : 0;
+  const perPerson = {};
+  participantIds.forEach(id => { perPerson[id] = -fairShare; });
+  const perCar = cars.map(c => {
+    if (c.driverId) perPerson[c.driverId] = (perPerson[c.driverId] || 0) + c.cost;
+    return { driverId: c.driverId, cost: c.cost, net: c.cost - fairShare };
+  });
+  const balanceCheck = Object.values(perPerson).reduce((s, v) => s + v, 0);
+  return { totalCost, fairShare, perCar, perPerson, balanceCheck };
+}
+
+function computeInsuranceShares(dateStr) {
+  const active = !!dateStr && dateStr <= INSURANCE_END_DATE;
+  const drivesOutbound = active && state.outboundCars.some(c => c.driverId === INSURANCE_DRIVER_ID);
+  const drivesReturn = active && state.returnCars.some(c => c.driverId === INSURANCE_DRIVER_ID);
+  if (!drivesOutbound && !drivesReturn) return { outbound: 0, return: 0 };
+  if (drivesOutbound && drivesReturn) return { outbound: INSURANCE_FEE_PER_DAY / 2, return: INSURANCE_FEE_PER_DAY / 2 };
+  return { outbound: drivesOutbound ? INSURANCE_FEE_PER_DAY : 0, return: drivesReturn ? INSURANCE_FEE_PER_DAY : 0 };
+}
+
+async function computeOutboundResult(insuranceAmount) {
+  if (state.outboundCars.length === 0) return null;
+  try {
+    const result = await directionsRoute({ origin: HOME_ORIGIN, destination: state.selectedRink });
+    const distanceMeters = sumLegDistances(result);
+    const cars = state.outboundCars.map(car => {
+      const eff = getEfficiency(car.driverId);
+      const fuelType = getFuelType(car.driverId);
+      const pricePerLiter = getPriceForFuelType(fuelType);
+      const insurance = car.driverId === INSURANCE_DRIVER_ID ? insuranceAmount : 0;
+      const cost = computeCarCost(distanceMeters, eff, pricePerLiter) + insurance;
+      const riderIds = car.riders
+        .filter(r => r.resolvedId && getPerson(r.resolvedId) && getPerson(r.resolvedId).role === "player")
+        .map(r => r.resolvedId);
+      return { driverId: car.driverId, cost, riderIds, distanceMeters, efficiency: eff, fuelType, insurance };
+    });
+    return { distanceMeters, cars, settlement: computeSettlement(cars), rawResult: result };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+async function computeReturnResult(insuranceAmount) {
+  if (state.returnCars.length === 0) return null;
+  const settled = await Promise.allSettled(state.returnCars.map(async car => {
+    const driverAddr = resolveAddress(car.driverId);
+    const riderEntries = car.riders.filter(r => r.resolvedId);
+    const waypoints = riderEntries.map(r => ({ location: resolveAddress(r.resolvedId), stopover: true }));
+    const result = await directionsRoute({
+      origin: state.selectedRink,
+      destination: driverAddr,
+      waypoints,
+      optimizeWaypoints: waypoints.length > 0,
+    });
+    const distanceMeters = sumLegDistances(result);
+    const order = result.routes[0].waypoint_order || [];
+    const orderedNames = order.map(i => {
+      const p = getPerson(riderEntries[i].resolvedId);
+      return p ? p.name : "?";
+    });
+    const eff = getEfficiency(car.driverId);
+    const fuelType = getFuelType(car.driverId);
+    const pricePerLiter = getPriceForFuelType(fuelType);
+    const insurance = car.driverId === INSURANCE_DRIVER_ID ? insuranceAmount : 0;
+    const cost = computeCarCost(distanceMeters, eff, pricePerLiter) + insurance;
+    const riderIds = riderEntries
+      .filter(r => getPerson(r.resolvedId) && getPerson(r.resolvedId).role === "player")
+      .map(r => r.resolvedId);
+    return { driverId: car.driverId, cost, riderIds, distanceMeters, efficiency: eff, fuelType, insurance, orderedNames, rawResult: result };
+  }));
+
+  const cars = [];
+  const errors = [];
+  settled.forEach((r, i) => {
+    if (r.status === "fulfilled") cars.push(r.value);
+    else {
+      const car = state.returnCars[i];
+      const label = car.driverId ? (getPerson(car.driverId) || {}).name : car.rawLine;
+      errors.push(`${label}: ${r.reason.message}`);
+    }
+  });
+  return { cars, errors, settlement: computeSettlement(cars) };
+}
+
+// ===================== 人物追加フロー =====================
+function addNewPersonFlow() {
+  const name = prompt("新しい人の名前(通称可)を入力してください");
+  if (!name) return null;
+  const isPlayer = confirm("プレイヤーですか?\nOK = プレイヤー / キャンセル = マネージャー");
+  const address = prompt("自宅の住所または最寄り駅を入力してください(帰りの経路計算に使用。後で「詳細設定」から編集できます)") || "";
+  let id = name, n = 2;
+  while (getRoster().find(p => p.id === id)) { id = name + "_" + n; n++; }
+  const person = { id, name, nickname: "", address, role: isPlayer ? "player" : "manager" };
+  state.customPeople.push(person);
+  saveState();
+  return id;
+}
+
+// ===================== レンダリング =====================
+function personOptionsHtml(selectedId, placeholder) {
+  const roster = getRoster();
+  const players = roster.filter(p => p.role === "player");
+  const managers = roster.filter(p => p.role === "manager");
+  const opts = list => list.map(p =>
+    `<option value="${escapeHtml(p.id)}" ${p.id === selectedId ? "selected" : ""}>${escapeHtml(p.name)}${p.nickname ? "(" + escapeHtml(p.nickname) + ")" : ""}</option>`
+  ).join("");
+  return `<option value="" ${!selectedId ? "selected" : ""}>${escapeHtml(placeholder || "-- 選択 --")}</option>
+    <optgroup label="プレイヤー">${opts(players)}</optgroup>
+    <optgroup label="マネージャー">${opts(managers)}</optgroup>
+    <option value="__new__">＋ 新規追加...</option>`;
+}
+
+function carRowHtml(car, idx, leg) {
+  const eff = car.driverId ? getEfficiency(car.driverId) : null;
+  const fuelType = car.driverId ? getFuelType(car.driverId) : "";
+  const effDisplay = car.driverId
+    ? `${eff} km/L${fuelType ? "(" + escapeHtml(fuelType) + ")" : ""}`
+    : `<span class="hint" style="margin:0;">運転手未定</span>`;
+  const ridersHtml = car.riders.map((r, ri) => {
+    if (r.status === "ignored") {
+      return `<span class="chip chip-ignored">${escapeHtml(r.token)}(除外)
+        <button type="button" class="small rider-remove" data-leg="${leg}" data-car="${idx}" data-rider="${ri}" title="削除">×</button>
+      </span>`;
+    }
+    const cls = r.resolvedId ? (["exact", "alias"].includes(r.status) ? "chip-ok" : "chip-warn") : "chip-bad";
+    const person = r.resolvedId ? getPerson(r.resolvedId) : null;
+    const roleBadge = person && person.role === "manager" ? '<span class="badge">マネ</span>' : "";
+    let addressPicker = "";
+    if (leg === "return" && person && person.addressOptions) {
+      const chosen = state.addressChoice[person.id] || person.addressOptions[0];
+      addressPicker = `<select class="meri-select" data-leg="${leg}" data-car="${idx}" data-rider="${ri}">
+        ${person.addressOptions.map(a => `<option value="${escapeHtml(a)}" ${a === chosen ? "selected" : ""}>${escapeHtml(a)}</option>`).join("")}
+      </select>`;
+    }
+    const base = personOptionsHtml(r.resolvedId, "「" + r.token + "」?");
+    return `<span class="chip ${cls}">
+      <select class="rider-select" data-leg="${leg}" data-car="${idx}" data-rider="${ri}">
+        ${base}
+        <option value="__ignore__">(除外・人名ではない)</option>
+      </select>${roleBadge}${addressPicker}
+      <button type="button" class="small rider-remove" data-leg="${leg}" data-car="${idx}" data-rider="${ri}" title="削除">×</button>
+    </span>`;
+  }).join(" ");
+
+  return `<tr>
+    <td>
+      <select class="driver-select" data-leg="${leg}" data-car="${idx}">${personOptionsHtml(car.driverId, "運転手?")}</select>
+      <div class="raw-line">${escapeHtml(car.rawLine)}</div>
+    </td>
+    <td>${effDisplay}</td>
+    <td class="riders-cell">${ridersHtml}
+      <button type="button" class="small rider-add-btn" data-leg="${leg}" data-car="${idx}">＋追加</button>
+    </td>
+    <td><button type="button" class="small car-remove-btn" data-leg="${leg}" data-car="${idx}">この行を削除</button></td>
+  </tr>`;
+}
+
+function renderReviewTable(cars, leg) {
+  if (cars.length === 0) return `<p class="empty-state">まだ解析していません。上のテキストを貼り付けて「解析する」を押してください。</p>`;
+  return `<div class="table-scroll"><table><thead><tr><th>運転手</th><th>燃費</th><th>同乗者</th><th></th></tr></thead>
+    <tbody>${cars.map((c, i) => carRowHtml(c, i, leg)).join("")}</tbody></table></div>`;
+}
+
+function getBlockingIssues() {
+  const issues = [];
+  function checkCars(cars, legLabel, needsAddress) {
+    cars.forEach((car, i) => {
+      if (!car.driverId) issues.push(`${legLabel} ${i + 1}行目: 運転手が未確定です(${car.rawLine})`);
+      else if (needsAddress && resolveAddress(car.driverId) === "") {
+        const p = getPerson(car.driverId);
+        issues.push(`${legLabel}: ${p ? p.name : car.driverId} さんの住所が未設定です(詳細設定で入力してください)`);
+      }
+      car.riders.forEach(r => {
+        if (r.status === "ignored") return;
+        if (!r.resolvedId) { issues.push(`${legLabel} ${i + 1}行目: 「${r.token}」が未確定です`); return; }
+        if (needsAddress && resolveAddress(r.resolvedId) === "") {
+          const p = getPerson(r.resolvedId);
+          issues.push(`${legLabel}: ${p ? p.name : r.resolvedId} さんの住所が未設定です(詳細設定で入力してください)`);
+        }
+      });
+    });
+  }
+  checkCars(state.outboundCars, "行き", false);
+  checkCars(state.returnCars, "帰り", true);
+  return Array.from(new Set(issues));
+}
+
+function renderRosterPanel() {
+  const roster = getRoster();
+  const panel = document.getElementById("rosterPanel");
+  panel.innerHTML = `<div class="table-scroll"><table><thead><tr><th>名前</th><th>役割</th><th>住所/最寄り駅</th><th>燃費(km/L)</th></tr></thead><tbody>
+    ${roster.map(p => {
+      const hasOptions = !!p.addressOptions;
+      const current = state.addressOverrides[p.id] !== undefined ? state.addressOverrides[p.id] : (hasOptions ? "" : (p.address || ""));
+      const addrOverridden = state.addressOverrides[p.id] !== undefined;
+      const effValue = getEfficiency(p.id);
+      const fuelType = getFuelType(p.id);
+      const effOverridden = state.efficiencyByDriver[p.id] !== undefined;
+      const fuelOverridden = state.fuelTypeOverrides[p.id] !== undefined;
+      return `<tr>
+        <td>${escapeHtml(p.name)}${p.nickname ? "(" + escapeHtml(p.nickname) + ")" : ""}</td>
+        <td>${p.role === "player" ? "プレイヤー" : "マネージャー"}</td>
+        <td>
+          <input type="text" class="roster-address-input" data-id="${escapeHtml(p.id)}" value="${escapeHtml(current)}" placeholder="${hasOptions ? escapeHtml(p.addressOptions.join(" / ")) : "未設定"}" style="width:200px;">
+          ${addrOverridden ? `<button type="button" class="small roster-reset-btn" data-id="${escapeHtml(p.id)}">戻す</button>` : ""}
+        </td>
+        <td>
+          <input type="number" min="1" step="0.1" class="roster-efficiency-input" data-id="${escapeHtml(p.id)}" value="${effValue}" style="width:60px;"> km/L
+          <select class="roster-fueltype-select" data-id="${escapeHtml(p.id)}">
+            ${FUEL_TYPES.map(ft => `<option value="${escapeHtml(ft)}" ${ft === fuelType ? "selected" : ""}>${escapeHtml(ft)}</option>`).join("")}
+          </select>
+          ${(effOverridden || fuelOverridden) ? `<button type="button" class="small roster-eff-reset-btn" data-id="${escapeHtml(p.id)}">既定値に戻す</button>` : ""}
+        </td>
+      </tr>`;
+    }).join("")}
+  </tbody></table></div>`;
+}
+
+function renderAll() {
+  document.getElementById("outboundReview").innerHTML = renderReviewTable(state.outboundCars, "outbound");
+  document.getElementById("returnReview").innerHTML = renderReviewTable(state.returnCars, "return");
+
+  const issues = getBlockingIssues();
+  const banner = document.getElementById("issuesBanner");
+  if (issues.length) {
+    banner.style.display = "block";
+    banner.innerHTML = "<strong>計算前に確認してください:</strong><ul>" + issues.map(i => `<li>${escapeHtml(i)}</li>`).join("") + "</ul>";
+  } else {
+    banner.style.display = "none";
+    banner.innerHTML = "";
+  }
+
+  const calcBtn = document.getElementById("calcBtn");
+  calcBtn.disabled = issues.length > 0 || !mapsReady || (state.outboundCars.length === 0 && state.returnCars.length === 0);
+
+  renderRosterPanel();
+}
+
+function formatSigned(amt) {
+  const r = Math.round(Math.abs(amt));
+  return amt >= 0 ? `受け取る ¥${r.toLocaleString()}` : `支払う ¥${r.toLocaleString()}`;
+}
+
+function renderLegResult(label, legResult, legKey) {
+  if (!legResult) return `<p class="empty-state">${label}の配車情報がありません。</p>`;
+  if (legResult.error) return `<p class="error">${label}の経路取得に失敗しました: ${escapeHtml(legResult.error)}</p>`;
+
+  const carsRows = legResult.cars.map((c, i) => {
+    const person = getPerson(c.driverId);
+    const name = person ? person.name : c.driverId;
+    const km = (c.distanceMeters / 1000).toFixed(1);
+    const orderLine = c.orderedNames && c.orderedNames.length
+      ? `<div class="route-order">経路順: リンク → ${c.orderedNames.map(escapeHtml).join(" → ")} → ${escapeHtml(name)}宅</div>`
+      : (c.orderedNames ? `<div class="route-order">経路: リンク → ${escapeHtml(name)}宅</div>` : "");
+    const net = c.cost - legResult.settlement.fairShare;
+    const mapBtn = legKey === "outbound"
+      ? `<button type="button" class="small map-btn" data-leg="outbound">地図で見る</button>`
+      : `<button type="button" class="small map-btn" data-leg="return" data-car-idx="${i}">地図で見る</button>`;
+    const insuranceNote = c.insurance ? `<div class="route-order">内、保険代 ¥${Math.round(c.insurance).toLocaleString()}</div>` : "";
+    return `<tr>
+      <td>${escapeHtml(name)}${orderLine}</td>
+      <td>${km} km</td>
+      <td>${c.efficiency} km/L${c.fuelType ? "(" + escapeHtml(c.fuelType) + ")" : ""}</td>
+      <td>¥${Math.round(c.cost).toLocaleString()}${insuranceNote}</td>
+      <td class="${net >= 0 ? "positive" : "negative"}">${formatSigned(net)}</td>
+      <td>${mapBtn}</td>
+    </tr>`;
+  }).join("");
+
+  const errorsHtml = legResult.errors && legResult.errors.length
+    ? `<p class="error">一部の車で経路取得に失敗しました: ${legResult.errors.map(escapeHtml).join(" / ")}</p>` : "";
+
+  const peopleRows = Object.entries(legResult.settlement.perPerson).map(([id, amt]) => {
+    const p = getPerson(id);
+    const name = p ? p.name : id;
+    return `<tr><td>${escapeHtml(name)}</td><td class="${amt >= 0 ? "positive" : "negative"}">${formatSigned(amt)}</td></tr>`;
+  }).join("");
+
+  return `
+    ${errorsHtml}
+    <div class="table-scroll"><table><thead><tr><th>運転手</th><th>距離</th><th>燃費</th><th>費用</th><th>収支</th><th>地図</th></tr></thead><tbody>${carsRows}</tbody></table></div>
+    <p>合計: ¥${Math.round(legResult.settlement.totalCost).toLocaleString()} ／ 参加人数: ${Object.keys(legResult.settlement.perPerson).length}人 ／ 一人あたり: ¥${Math.round(legResult.settlement.fairShare).toLocaleString()}</p>
+    <div class="table-scroll"><table><thead><tr><th>プレイヤー</th><th>精算額</th></tr></thead><tbody>${peopleRows}</tbody></table></div>
+    <p class="balance-check">収支確認(0に近いほど正しい): ¥${legResult.settlement.balanceCheck.toFixed(2)}</p>
+  `;
+}
+
+function renderCombined(outbound, ret) {
+  const outboundOk = outbound && !outbound.error;
+  const returnOk = ret && !ret.error;
+  if (!outboundOk && !returnOk) return `<p class="empty-state">結果がありません。</p>`;
+  const ids = new Set();
+  if (outboundOk) Object.keys(outbound.settlement.perPerson).forEach(id => ids.add(id));
+  if (returnOk) Object.keys(ret.settlement.perPerson).forEach(id => ids.add(id));
+  const rows = Array.from(ids).map(id => {
+    const o = outboundOk ? (outbound.settlement.perPerson[id] || 0) : 0;
+    const r = returnOk ? (ret.settlement.perPerson[id] || 0) : 0;
+    const total = o + r;
+    const p = getPerson(id);
+    const name = p ? p.name : id;
+    return `<tr><td>${escapeHtml(name)}</td><td>${formatSigned(o)}</td><td>${formatSigned(r)}</td><td class="${total >= 0 ? "positive" : "negative"}"><strong>${formatSigned(total)}</strong></td></tr>`;
+  }).join("");
+  return `<div class="table-scroll"><table><thead><tr><th>プレイヤー</th><th>行き</th><th>帰り</th><th>合計</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function renderResults() {
+  document.getElementById("resultsSection").style.display = "block";
+  document.getElementById("outboundResult").innerHTML = renderLegResult("行き", state.results.outbound, "outbound");
+  document.getElementById("returnResult").innerHTML = renderLegResult("帰り", state.results.return, "return");
+  document.getElementById("combinedResult").innerHTML = renderCombined(state.results.outbound, state.results.return);
+}
+
+// ===================== 地図表示 =====================
+let gmap = null, directionsRenderer = null;
+function ensureMap() {
+  if (!gmap) {
+    gmap = new google.maps.Map(document.getElementById("routeMap"), {
+      center: { lat: 35.6895, lng: 139.6917 },
+      zoom: 10,
+    });
+    directionsRenderer = new google.maps.DirectionsRenderer({ map: gmap });
+  }
+}
+function showRouteOnMap(caption, rawResult) {
+  if (!rawResult) { alert("この経路の地図データがありません。もう一度「計算する」を押してください。"); return; }
+  ensureMap();
+  directionsRenderer.setDirections(rawResult);
+  document.getElementById("mapCaption").textContent = caption;
+  const mapCard = document.getElementById("mapCard");
+  mapCard.style.display = "block";
+  mapCard.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ===================== 履歴 =====================
+function saveHistoryRecord() {
+  const dateInput = document.getElementById("dateInput");
+  const date = dateInput.value;
+  if (!date) return;
+  const outbound = state.results && state.results.outbound && !state.results.outbound.error ? state.results.outbound : null;
+  const ret = state.results && state.results.return && !state.results.return.error ? state.results.return : null;
+  if (!outbound && !ret) return;
+  const outboundTotal = outbound ? Math.round(outbound.settlement.totalCost) : null;
+  const returnTotal = ret ? Math.round(ret.settlement.totalCost) : null;
+  const combinedTotal = (outboundTotal || 0) + (returnTotal || 0);
+  const ids = new Set();
+  if (outbound) Object.keys(outbound.settlement.perPerson).forEach(id => ids.add(id));
+  if (ret) Object.keys(ret.settlement.perPerson).forEach(id => ids.add(id));
+  const perPerson = Array.from(ids).map(id => {
+    const o = outbound ? (outbound.settlement.perPerson[id] || 0) : 0;
+    const r = ret ? (ret.settlement.perPerson[id] || 0) : 0;
+    const p = getPerson(id);
+    return { name: p ? p.name : id, amount: Math.round(o + r) };
+  });
+  const record = {
+    date,
+    rink: state.selectedRink,
+    prices: Object.assign({}, state.prices),
+    outboundTotal, returnTotal, combinedTotal, perPerson,
+    savedAt: Date.now(),
+  };
+  const idx = state.history.findIndex(h => h.date === date);
+  if (idx >= 0) state.history[idx] = record; else state.history.push(record);
+  saveState();
+  renderHistory();
+}
+
+function computeHistoryTotals() {
+  const totals = {};
+  state.history.forEach(h => {
+    h.perPerson.forEach(p => {
+      totals[p.name] = (totals[p.name] || 0) + p.amount;
+    });
+  });
+  return totals;
+}
+
+function renderHistoryTotals() {
+  const container = document.getElementById("historyTotals");
+  if (!state.history || state.history.length === 0) {
+    container.innerHTML = `<p class="empty-state">記録が保存されるとここに全期間の合計が表示されます。</p>`;
+    return;
+  }
+  const totals = computeHistoryTotals();
+  const entries = Object.entries(totals).sort((a, b) => a[0].localeCompare(b[0], "ja"));
+  container.innerHTML = `<div class="table-scroll"><table><thead><tr><th>プレイヤー</th><th>合計精算額</th></tr></thead><tbody>
+    ${entries.map(([name, amt]) => `<tr><td>${escapeHtml(name)}</td><td class="${amt >= 0 ? "positive" : "negative"}"><strong>${formatSigned(amt)}</strong></td></tr>`).join("")}
+  </tbody></table></div>`;
+}
+
+function renderHistory() {
+  const container = document.getElementById("historyPanel");
+  renderHistoryTotals();
+  if (!state.history || state.history.length === 0) {
+    container.innerHTML = `<p class="empty-state">まだ保存された記録はありません。「計算する」を押すと、指定した日付の記録として自動的に保存されます。</p>`;
+    return;
+  }
+  const sorted = [...state.history].sort((a, b) => b.date.localeCompare(a.date));
+  container.innerHTML = sorted.map(h => {
+    const open = state.historyOpenDate === h.date;
+    const detail = open ? `<div class="table-scroll" style="margin-top:8px;"><table><thead><tr><th>プレイヤー</th><th>金額</th></tr></thead><tbody>
+        ${h.perPerson.map(p => `<tr><td>${escapeHtml(p.name)}</td><td class="${p.amount >= 0 ? "positive" : "negative"}">${formatSigned(p.amount)}</td></tr>`).join("")}
+      </tbody></table></div>` : "";
+    return `<div class="history-card">
+      <div class="history-card-header">
+        <div><strong>${escapeHtml(h.date)}</strong> <span class="hint" style="margin:0;">${escapeHtml(h.rink || "")}</span></div>
+        <div class="history-card-total">合計 ¥${h.combinedTotal.toLocaleString()}</div>
+      </div>
+      <p class="hint" style="margin:4px 0;">行き: ${h.outboundTotal != null ? "¥" + h.outboundTotal.toLocaleString() : "-"} ／ 帰り: ${h.returnTotal != null ? "¥" + h.returnTotal.toLocaleString() : "-"}</p>
+      <div class="actions">
+        <button type="button" class="small history-detail-btn" data-date="${escapeHtml(h.date)}">${open ? "内訳を閉じる" : "内訳を見る"}</button>
+        ${state.historyDeleteArmed === h.date
+          ? `<button type="button" class="small history-delete-confirm-btn" data-date="${escapeHtml(h.date)}" style="background:var(--bad);color:white;">本当に削除する</button>
+             <button type="button" class="small secondary history-delete-cancel-btn" data-date="${escapeHtml(h.date)}">キャンセル</button>`
+          : `<button type="button" class="small history-delete-btn" data-date="${escapeHtml(h.date)}">この記録を削除</button>`
+        }
+      </div>
+      ${detail}
+    </div>`;
+  }).join("");
+}
+
+// ===================== 計算実行 =====================
+async function handleCalculate() {
+  const calcBtn = document.getElementById("calcBtn");
+  state.prices["レギュラー"] = Number(document.getElementById("priceRegular").value) || 0;
+  state.prices["ハイオク"] = Number(document.getElementById("priceHighOctane").value) || 0;
+  state.prices["軽油"] = Number(document.getElementById("priceDiesel").value) || 0;
+  saveState();
+
+  calcBtn.disabled = true;
+  const originalLabel = calcBtn.textContent;
+  calcBtn.textContent = "計算中...";
+  try {
+    const dateStr = document.getElementById("dateInput").value;
+    const insuranceShares = computeInsuranceShares(dateStr);
+    const [outboundResult, returnResult] = await Promise.all([
+      computeOutboundResult(insuranceShares.outbound),
+      computeReturnResult(insuranceShares.return),
+    ]);
+    state.results = { outbound: outboundResult, return: returnResult };
+    renderResults();
+    saveHistoryRecord();
+  } catch (e) {
+    alert("計算中にエラーが発生しました: " + e.message);
+  } finally {
+    calcBtn.textContent = originalLabel;
+    renderAll();
+  }
+}
+
+// ===================== イベント配線 =====================
+function carsArrFor(leg) { return leg === "outbound" ? state.outboundCars : state.returnCars; }
+
+function attachTableEvents(container) {
+  container.addEventListener("change", e => {
+    const t = e.target;
+    if (t.matches(".driver-select")) {
+      const leg = t.dataset.leg, carIdx = t.dataset.car;
+      const c = carsArrFor(leg)[carIdx];
+      let val = t.value;
+      if (val === "__new__") { const newId = addNewPersonFlow(); val = newId || ""; }
+      c.driverId = val || null;
+      if (val && c.driverToken) state.aliasMap[normalizeToken(c.driverToken)] = val;
+      saveState(); renderAll();
+    } else if (t.matches(".rider-select")) {
+      const leg = t.dataset.leg, carIdx = t.dataset.car, riderIdx = t.dataset.rider;
+      const r = carsArrFor(leg)[carIdx].riders[riderIdx];
+      let val = t.value;
+      if (val === "__ignore__") { r.status = "ignored"; r.resolvedId = null; }
+      else if (val === "__new__") {
+        const newId = addNewPersonFlow();
+        if (newId) { r.resolvedId = newId; r.status = "manual"; state.aliasMap[normalizeToken(r.token)] = newId; }
+      } else if (val) {
+        r.resolvedId = val; r.status = "manual";
+        state.aliasMap[normalizeToken(r.token)] = val;
+      } else { r.resolvedId = null; }
+      saveState(); renderAll();
+    } else if (t.matches(".meri-select")) {
+      const leg = t.dataset.leg, carIdx = t.dataset.car, riderIdx = t.dataset.rider;
+      const r = carsArrFor(leg)[carIdx].riders[riderIdx];
+      if (r.resolvedId) state.addressChoice[r.resolvedId] = t.value;
+      saveState();
+    }
+  });
+  container.addEventListener("click", e => {
+    const t = e.target;
+    if (t.matches(".rider-add-btn")) {
+      const leg = t.dataset.leg, carIdx = t.dataset.car;
+      const name = prompt("追加する人の名前(通称可)を入力してください");
+      if (!name) return;
+      const norm = normalizeToken(name);
+      let entry;
+      if (IGNORE_TOKENS.includes(norm)) entry = { token: name, status: "ignored", resolvedId: null };
+      else {
+        const m = matchPerson(name, getRoster(), state.aliasMap);
+        entry = { token: name, status: m.status, resolvedId: m.resolvedId || null };
+      }
+      carsArrFor(leg)[carIdx].riders.push(entry);
+      saveState(); renderAll();
+    } else if (t.matches(".rider-remove")) {
+      const leg = t.dataset.leg, carIdx = t.dataset.car, riderIdx = Number(t.dataset.rider);
+      carsArrFor(leg)[carIdx].riders.splice(riderIdx, 1);
+      saveState(); renderAll();
+    } else if (t.matches(".car-remove-btn")) {
+      const leg = t.dataset.leg, carIdx = Number(t.dataset.car);
+      carsArrFor(leg).splice(carIdx, 1);
+      saveState(); renderAll();
+    }
+  });
+}
+
+function init() {
+  const priceRegular = document.getElementById("priceRegular");
+  const priceHighOctane = document.getElementById("priceHighOctane");
+  const priceDiesel = document.getElementById("priceDiesel");
+  const rinkSelect = document.getElementById("rinkSelect");
+  const dateInput = document.getElementById("dateInput");
+  priceRegular.value = state.prices["レギュラー"];
+  priceHighOctane.value = state.prices["ハイオク"];
+  priceDiesel.value = state.prices["軽油"];
+  rinkSelect.innerHTML = RINKS.map(r => `<option ${r === state.selectedRink ? "selected" : ""}>${escapeHtml(r)}</option>`).join("");
+  dateInput.value = new Date().toISOString().slice(0, 10);
+
+  priceRegular.addEventListener("change", () => { state.prices["レギュラー"] = Number(priceRegular.value) || 0; saveState(); });
+  priceHighOctane.addEventListener("change", () => { state.prices["ハイオク"] = Number(priceHighOctane.value) || 0; saveState(); });
+  priceDiesel.addEventListener("change", () => { state.prices["軽油"] = Number(priceDiesel.value) || 0; saveState(); });
+  rinkSelect.addEventListener("change", () => { state.selectedRink = rinkSelect.value; saveState(); });
+
+  document.getElementById("outboundParseBtn").addEventListener("click", () => {
+    state.outboundCars = parseDispatchText(document.getElementById("outboundTextarea").value);
+    saveState(); renderAll();
+  });
+  document.getElementById("returnParseBtn").addEventListener("click", () => {
+    state.returnCars = parseDispatchText(document.getElementById("returnTextarea").value);
+    saveState(); renderAll();
+  });
+  document.getElementById("calcBtn").addEventListener("click", handleCalculate);
+
+  attachTableEvents(document.getElementById("outboundReview"));
+  attachTableEvents(document.getElementById("returnReview"));
+
+  const rosterPanel = document.getElementById("rosterPanel");
+  rosterPanel.addEventListener("change", e => {
+    if (e.target.matches(".roster-address-input")) {
+      const id = e.target.dataset.id, val = e.target.value.trim();
+      if (val) state.addressOverrides[id] = val; else delete state.addressOverrides[id];
+      saveState(); renderAll();
+    } else if (e.target.matches(".roster-efficiency-input")) {
+      const id = e.target.dataset.id, val = Number(e.target.value);
+      if (val > 0) state.efficiencyByDriver[id] = val; else delete state.efficiencyByDriver[id];
+      saveState(); renderAll();
+    } else if (e.target.matches(".roster-fueltype-select")) {
+      const id = e.target.dataset.id, val = e.target.value;
+      const isDefault = DRIVER_FUEL_INFO[id] ? DRIVER_FUEL_INFO[id].fuelType === val : val === "レギュラー";
+      if (!isDefault) state.fuelTypeOverrides[id] = val; else delete state.fuelTypeOverrides[id];
+      saveState(); renderAll();
+    }
+  });
+  rosterPanel.addEventListener("click", e => {
+    if (e.target.matches(".roster-reset-btn")) {
+      delete state.addressOverrides[e.target.dataset.id];
+      saveState(); renderAll();
+    } else if (e.target.matches(".roster-eff-reset-btn")) {
+      delete state.efficiencyByDriver[e.target.dataset.id];
+      delete state.fuelTypeOverrides[e.target.dataset.id];
+      saveState(); renderAll();
+    }
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    document.getElementById("resetBtn").style.display = "none";
+    document.getElementById("resetConfirmBtn").style.display = "";
+    document.getElementById("resetCancelBtn").style.display = "";
+  });
+  document.getElementById("resetCancelBtn").addEventListener("click", () => {
+    document.getElementById("resetBtn").style.display = "";
+    document.getElementById("resetConfirmBtn").style.display = "none";
+    document.getElementById("resetCancelBtn").style.display = "none";
+  });
+  document.getElementById("resetConfirmBtn").addEventListener("click", () => {
+    Object.keys(localStorage).filter(k => k.startsWith(STORAGE_PREFIX)).forEach(k => localStorage.removeItem(k));
+    location.reload();
+  });
+
+  document.getElementById("resultsSection").addEventListener("click", e => {
+    const t = e.target;
+    if (!t.matches(".map-btn")) return;
+    const leg = t.dataset.leg;
+    if (leg === "outbound") {
+      const r = state.results && state.results.outbound;
+      if (r && !r.error) showRouteOnMap("行き: 東京医科大学 → " + state.selectedRink, r.rawResult);
+    } else {
+      const idx = Number(t.dataset.carIdx);
+      const r = state.results && state.results.return;
+      if (r && !r.error && r.cars[idx]) {
+        const car = r.cars[idx];
+        const name = (getPerson(car.driverId) || {}).name || car.driverId;
+        showRouteOnMap("帰り: " + name + "さんの車", car.rawResult);
+      }
+    }
+  });
+
+  const historyPanel = document.getElementById("historyPanel");
+  historyPanel.addEventListener("click", e => {
+    const t = e.target;
+    if (t.matches(".history-detail-btn")) {
+      const date = t.dataset.date;
+      state.historyOpenDate = state.historyOpenDate === date ? null : date;
+      renderHistory();
+    } else if (t.matches(".history-delete-btn")) {
+      state.historyDeleteArmed = t.dataset.date;
+      renderHistory();
+    } else if (t.matches(".history-delete-confirm-btn")) {
+      const date = t.dataset.date;
+      state.history = state.history.filter(h => h.date !== date);
+      state.historyDeleteArmed = null;
+      saveState();
+      renderHistory();
+    } else if (t.matches(".history-delete-cancel-btn")) {
+      state.historyDeleteArmed = null;
+      renderHistory();
+    }
+  });
+
+  renderAll();
+  renderHistory();
+  loadSharedState();
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+
+<script defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBrVWRIGmA-wrQs2Ekwy3G88qGm_v5vtYg&callback=onMapsReady"></script>
+
+</body>
+</html>
