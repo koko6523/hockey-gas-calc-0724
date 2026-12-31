@@ -244,8 +244,24 @@ const RINKS = [
   "江戸川スポーツランド",
 ];
 const NO_CAR = "無し";
+// 地図に聞くときの住所。名前だと見つからない・別の場所になるリンクがあるため
+const RINK_ADDRESSES = {
+  "東京辰巳アイスアリーナ": "東京都江東区辰巳2-8-10",
+  "ダイドードリンコアイスアリーナ": "東京都西東京市東伏見3-1-25",
+  "明治神宮外苑アイススケート場": "東京都新宿区霞ヶ丘町11-1",
+  "BIGBOX東大和スケートセンター": "東京都東大和市桜が丘1-1330-19",
+  "埼玉アイスアリーナ": "埼玉県上尾市日の出4-386",
+  "江戸川スポーツランド": "東京都江戸川区東篠崎1-8-1",
+};
+const MAP_ERRORS = {
+  NOT_FOUND: "住所が地図で見つかりません",
+  ZERO_RESULTS: "車で行く経路が見つかりません",
+  OVER_QUERY_LIMIT: "地図の利用が集中しています。少し待ってください",
+  REQUEST_DENIED: "地図の利用が拒否されました",
+};
+function rinkAddress() { return RINK_ADDRESSES[state.selectedRink] || state.selectedRink; }
 // 人として数えない語(退部した人の名前は名簿側で追加)
-const BASE_IGNORE_TOKENS = ["マネ道具", "道具", "マネ"];
+const BASE_IGNORE_TOKENS = ["マネ道具", "道具", "マネ", "荷物", "防具", "直帰", "なし", "無し"];
 let IGNORE_TOKENS = BASE_IGNORE_TOKENS;
 let SPLIT_NAMES = []; // 姓と名の間の空白をつなげる対象
 const STORAGE_PREFIX = "hockeyGas.";
@@ -398,7 +414,7 @@ function getPerson(id) { return getRoster().find(p => p.id === id) || null; }
 // 地図が見つけられる書き方にする。「学校付近」は大学、短い地名は駅として扱う
 function toMapQuery(address) {
   if (address.startsWith("学校")) return HOME_ORIGIN;
-  if (address.length <= 6 && !/[駅0-9０-９丁]|大学/.test(address)) return address + "駅";
+  if (address.length <= 6 && !/[駅0-9０-９丁]|大学|[区町村都道府県]$/.test(address)) return address + "駅";
   return address;
 }
 // 候補が複数ある人は、最後の候補が普段の場所
@@ -433,6 +449,7 @@ function getFuelType(id) {
   const car = getCarInfo(id);
   return car ? car.fuelType : NO_CAR;
 }
+function isPlayer(id) { const p = getPerson(id); return !!p && p.role === "player"; }
 function hasCar(id) { return getFuelType(id) !== NO_CAR && getEfficiency(id) > 0; }
 function getPriceForFuelType(fuelType) {
   return state.prices[fuelType] !== undefined ? state.prices[fuelType] : state.prices["レギュラー"];
@@ -543,13 +560,14 @@ function matchPerson(rawToken, roster, aliasMap) {
   const token = normalizeToken(rawToken);
   if (!token) return { status: "none", resolvedId: null, candidates: [] };
 
-  if (aliasMap[token] && roster.find(p => p.id === aliasMap[token])) {
-    return { status: "alias", resolvedId: aliasMap[token], candidates: [aliasMap[token]] };
-  }
-
   const exact = roster.filter(p => p.name === token || p.nickname === token);
   if (exact.length === 1) return { status: "exact", resolvedId: exact[0].id, candidates: [exact[0].id] };
   if (exact.length > 1) return { status: "ambiguous", resolvedId: null, candidates: exact.map(p => p.id) };
+
+  // 覚えた読み替えは、名簿の名前そのものより後に見る
+  if (aliasMap[token] && roster.find(p => p.id === aliasMap[token])) {
+    return { status: "alias", resolvedId: aliasMap[token], candidates: [aliasMap[token]] };
+  }
 
   const sub = roster.filter(p =>
     (p.name && (p.name.includes(token) || token.includes(p.name))) ||
@@ -558,7 +576,9 @@ function matchPerson(rawToken, roster, aliasMap) {
   if (sub.length === 1) return { status: "high", resolvedId: sub[0].id, candidates: [sub[0].id] };
   if (sub.length > 1) return { status: "ambiguous", resolvedId: null, candidates: sub.map(p => p.id) };
 
-  const threshold = token.length <= 2 ? 1 : 2;
+  // 2文字以下は1文字違いで別人になるので推測しない
+  if (token.length <= 2) return { status: "none", resolvedId: null, candidates: [] };
+  const threshold = token.length <= 3 ? 1 : 2;
   let best = null, bestDist = Infinity;
   roster.forEach(p => {
     [p.name, p.nickname].filter(Boolean).forEach(cand => {
@@ -575,11 +595,14 @@ function matchPerson(rawToken, roster, aliasMap) {
 function parseDispatchText(text) {
   const roster = getRoster();
   return text.split("\n").map(l => l.trim()).filter(Boolean).map(rawLine => {
-    const tokens = SPLIT_NAMES.reduce((t, n) => t.replace(new RegExp(n.a + "[\\s　]+" + n.b, "g"), n.a + n.b), rawLine).split(/[\s　]+/).filter(Boolean);
+    const tokens = SPLIT_NAMES.reduce((t, n) => t.replace(new RegExp(n.a + "[\\s　]+" + n.b, "g"), n.a + n.b), rawLine).split(/[\s　、,，・:：]+/).filter(Boolean);
     const first = tokens[0] || "";
     let driverToken = null;
-    if (first.endsWith("さん車")) driverToken = first.slice(0, first.length - 3);
-    else if (first.endsWith("車")) driverToken = first.slice(0, first.length - 1);
+    const driverMatch = first.match(/^(.+?)(さん|くん|ちゃん)?の?車$/);
+    if (driverMatch) driverToken = driverMatch[1];
+    // 挨拶や見出しの行(「お疲れ様です」「帰り配車」など)は車として数えない
+    const hasName = tokens.some(t => roster.some(p => p.name === normalizeToken(t) || p.nickname === normalizeToken(t)));
+    if (first.endsWith("配車") || (driverToken === null && !hasName)) return null;
 
     const riderTokens = driverToken !== null ? tokens.slice(1) : tokens;
 
@@ -597,7 +620,7 @@ function parseDispatchText(text) {
     });
 
     return { rawLine, driverToken, driverId, riders };
-  });
+  }).filter(Boolean);
 }
 
 // ===================== Google Maps =====================
@@ -620,7 +643,7 @@ function directionsRoute(request) {
   return new Promise((resolve, reject) => {
     if (!directionsService) { reject(new Error("Google Mapsが未準備です")); return; }
     directionsService.route(Object.assign({ travelMode: "DRIVING", region: "jp" }, request), (result, status) => {
-      if (status === "OK") resolve(result); else reject(new Error(status));
+      if (status === "OK") resolve(result); else reject(new Error(MAP_ERRORS[status] || status));
     });
   });
 }
@@ -637,7 +660,7 @@ function computeSettlement(cars) {
   const totalCost = cars.reduce((s, c) => s + c.cost, 0);
   const participantIds = new Set();
   cars.forEach(c => {
-    if (c.driverId) participantIds.add(c.driverId);
+    if (c.driverId && c.driverPays !== false) participantIds.add(c.driverId);
     c.riderIds.forEach(id => participantIds.add(id));
   });
   const n = participantIds.size;
@@ -658,13 +681,19 @@ function computeInsuranceShares(dateStr) {
   const drivesReturn = active && state.returnCars.some(c => c.driverId === INSURANCE.driverId);
   if (!drivesOutbound && !drivesReturn) return { outbound: 0, return: 0 };
   if (drivesOutbound && drivesReturn) return { outbound: INSURANCE.feePerDay / 2, return: INSURANCE.feePerDay / 2 };
-  return { outbound: drivesOutbound ? INSURANCE.feePerDay : 0, return: drivesReturn ? INSURANCE.feePerDay : 0 };
+  // 今回計算しない方の記録で、すでに保険代を入れていれば差し引く
+  const saved = (state.history.find(h => h.date === dateStr) || {}).legs || {};
+  const charged = (cars, leg) => cars.length === 0 && saved[leg] ? saved[leg].insurance : 0;
+  return {
+    outbound: drivesOutbound ? Math.max(0, INSURANCE.feePerDay - charged(state.returnCars, "return")) : 0,
+    return: drivesReturn ? Math.max(0, INSURANCE.feePerDay - charged(state.outboundCars, "outbound")) : 0,
+  };
 }
 
 async function computeOutboundResult(insuranceAmount) {
   if (state.outboundCars.length === 0) return null;
   try {
-    const result = await directionsRoute({ origin: HOME_ORIGIN, destination: state.selectedRink });
+    const result = await directionsRoute({ origin: HOME_ORIGIN, destination: rinkAddress() });
     const distanceMeters = sumLegDistances(result);
     const cars = state.outboundCars.map(car => {
       const eff = getEfficiency(car.driverId);
@@ -675,7 +704,7 @@ async function computeOutboundResult(insuranceAmount) {
       const riderIds = car.riders
         .filter(r => r.resolvedId && getPerson(r.resolvedId) && getPerson(r.resolvedId).role === "player")
         .map(r => r.resolvedId);
-      return { driverId: car.driverId, cost, riderIds, distanceMeters, efficiency: eff, fuelType, insurance };
+      return { driverId: car.driverId, driverPays: isPlayer(car.driverId), cost, riderIds, distanceMeters, efficiency: eff, fuelType, insurance };
     });
     return { distanceMeters, cars, settlement: computeSettlement(cars), rawResult: result };
   } catch (e) {
@@ -690,7 +719,7 @@ async function computeReturnResult(insuranceAmount) {
     const riderEntries = car.riders.filter(r => r.resolvedId);
     const waypoints = riderEntries.map(r => ({ location: resolveAddress(r.resolvedId), stopover: true }));
     const result = await directionsRoute({
-      origin: state.selectedRink,
+      origin: rinkAddress(),
       destination: driverAddr,
       waypoints,
       optimizeWaypoints: waypoints.length > 0,
@@ -709,7 +738,7 @@ async function computeReturnResult(insuranceAmount) {
     const riderIds = riderEntries
       .filter(r => getPerson(r.resolvedId) && getPerson(r.resolvedId).role === "player")
       .map(r => r.resolvedId);
-    return { driverId: car.driverId, cost, riderIds, distanceMeters, efficiency: eff, fuelType, insurance, orderedNames, rawResult: result };
+    return { driverId: car.driverId, driverPays: isPlayer(car.driverId), cost, riderIds, distanceMeters, efficiency: eff, fuelType, insurance, orderedNames, rawResult: result };
   }));
 
   const cars = [];
@@ -843,8 +872,22 @@ function renderReviewTable(cars, leg) {
   return cars.map((c, i) => carRowHtml(c, i, leg)).join("");
 }
 
+const lastRead = { outbound: "", return: "" }; // 最後に読み取った貼り付け内容
+let calculating = false;
 function getBlockingIssues() {
   const issues = [];
+  [["outbound", "行き"], ["return", "帰り"]].forEach(([leg, label]) => {
+    if (document.getElementById(leg + "Textarea").value.trim() !== lastRead[leg]) issues.push(`${label}の「読み取る」を押してください`);
+    const seen = new Set();
+    carsArrFor(leg).forEach(car => {
+      [car.driverId].concat(car.riders.map(r => r.status === "ignored" ? null : r.resolvedId)).filter(Boolean).forEach(id => {
+        if (seen.has(id)) issues.push(`${label}: ${(getPerson(id) || { name: id }).name}さんが2回入っています`);
+        seen.add(id);
+      });
+    });
+  });
+  if (FUEL_TYPES.some(t => !(state.prices[t] > 0))) issues.push("ガソリン単価を入力してください");
+  if (!document.getElementById("dateInput").value) issues.push("日付を入力してください");
   function checkCars(cars, legLabel, needsAddress) {
     cars.forEach((car, i) => {
       if (!car.driverId) issues.push(`${legLabel} ${i + 1}行目: 運転手が未確定です(${car.rawLine})`);
@@ -944,7 +987,10 @@ async function saveRoster() {
 function renderAll() {
   document.getElementById("outboundReview").innerHTML = renderReviewTable(state.outboundCars, "outbound");
   document.getElementById("returnReview").innerHTML = renderReviewTable(state.returnCars, "return");
-
+  renderIssues();
+  renderRosterPanel();
+}
+function renderIssues() {
   const issues = getBlockingIssues();
   const banner = document.getElementById("issuesBanner");
   if (issues.length) {
@@ -956,9 +1002,7 @@ function renderAll() {
   }
 
   const calcBtn = document.getElementById("calcBtn");
-  calcBtn.disabled = issues.length > 0 || !mapsReady || (state.outboundCars.length === 0 && state.returnCars.length === 0);
-
-  renderRosterPanel();
+  calcBtn.disabled = calculating || issues.length > 0 || !mapsReady || (state.outboundCars.length === 0 && state.returnCars.length === 0);
 }
 
 function formatSigned(amt) {
@@ -1055,29 +1099,36 @@ function saveHistoryRecord() {
   if (!outbound && !ret) return;
   // 失敗した車がある結果は、人と金額が欠けるので保存しない
   if ((state.results.outbound && state.results.outbound.error) || (ret && ret.errors.length)) return;
-  const outboundTotal = outbound ? Math.round(outbound.settlement.totalCost) : null;
-  const returnTotal = ret ? Math.round(ret.settlement.totalCost) : null;
-  const combinedTotal = (outboundTotal || 0) + (returnTotal || 0);
-  const ids = new Set();
-  if (outbound) Object.keys(outbound.settlement.perPerson).forEach(id => ids.add(id));
-  if (ret) Object.keys(ret.settlement.perPerson).forEach(id => ids.add(id));
-  const perPerson = Array.from(ids).map(id => {
-    const o = outbound ? (outbound.settlement.perPerson[id] || 0) : 0;
-    const r = ret ? (ret.settlement.perPerson[id] || 0) : 0;
-    const p = getPerson(id);
-    return { name: p ? p.name : id, amount: Math.round(o + r) };
-  });
+  const legData = res => res && {
+    total: Math.round(res.settlement.totalCost),
+    insurance: res.cars.reduce((sum, c) => sum + c.insurance, 0),
+    perPerson: Object.entries(res.settlement.perPerson).map(([id, amount]) => ({ name: personName(id), amount })),
+  };
+  const before = (state.history.find(h => h.date === date) || {}).legs || {};
+  const legs = {
+    outbound: legData(outbound) || before.outbound || null,
+    return: legData(ret) || before.return || null,
+  };
+  const totals = {};
+  Object.values(legs).filter(Boolean).forEach(leg => leg.perPerson.forEach(p => { totals[p.name] = (totals[p.name] || 0) + p.amount; }));
+  const outboundTotal = legs.outbound ? legs.outbound.total : null;
+  const returnTotal = legs.return ? legs.return.total : null;
   const record = {
     date,
     rink: state.selectedRink,
     prices: Object.assign({}, state.prices),
-    outboundTotal, returnTotal, combinedTotal, perPerson,
+    outboundTotal, returnTotal,
+    combinedTotal: (outboundTotal || 0) + (returnTotal || 0),
+    perPerson: Object.entries(totals).map(([name, amount]) => ({ name, amount: Math.round(amount) })),
+    legs,
     savedAt: Date.now(),
   };
   const idx = state.history.findIndex(h => h.date === date);
   if (idx >= 0) state.history[idx] = record; else state.history.push(record);
   saveState();
   renderHistory();
+  const kept = [!outbound && legs.outbound && "行き", !ret && legs.return && "帰り"].filter(Boolean);
+  if (kept.length) document.getElementById("combinedResult").innerHTML += `<p class="hint">上の金額は今回計算した分だけです。前に計算した${kept.join("・")}の分と合わせた金額は、下の「日付ごとの記録」で確認してください。</p>`;
 }
 
 function computeHistoryTotals() {
@@ -1138,7 +1189,9 @@ async function handleCalculate() {
   state.prices["軽油"] = Number(document.getElementById("priceDiesel").value) || 0;
   saveState();
 
+  calculating = true;
   calcBtn.disabled = true;
+  document.getElementById("mapCard").style.display = "none"; // 前の計算の地図を残さない
   const originalLabel = calcBtn.textContent;
   calcBtn.textContent = "計算中...";
   try {
@@ -1157,6 +1210,7 @@ async function handleCalculate() {
     alert("計算中にエラーが発生しました: " + e.message);
   } finally {
     calcBtn.textContent = originalLabel;
+    calculating = false;
     renderAll();
   }
 }
@@ -1239,20 +1293,24 @@ function init() {
     syncShared();
   });
 
-  priceRegular.addEventListener("change", () => { state.prices["レギュラー"] = Number(priceRegular.value) || 0; saveState(); });
-  priceHighOctane.addEventListener("change", () => { state.prices["ハイオク"] = Number(priceHighOctane.value) || 0; saveState(); });
-  priceDiesel.addEventListener("change", () => { state.prices["軽油"] = Number(priceDiesel.value) || 0; saveState(); });
+  priceRegular.addEventListener("change", () => { state.prices["レギュラー"] = Number(priceRegular.value) || 0; saveState(); renderIssues(); });
+  priceHighOctane.addEventListener("change", () => { state.prices["ハイオク"] = Number(priceHighOctane.value) || 0; saveState(); renderIssues(); });
+  priceDiesel.addEventListener("change", () => { state.prices["軽油"] = Number(priceDiesel.value) || 0; saveState(); renderIssues(); });
   rinkSelect.addEventListener("change", () => { state.selectedRink = rinkSelect.value; saveState(); });
 
   document.getElementById("outboundParseBtn").addEventListener("click", () => {
     state.outboundCars = parseDispatchText(document.getElementById("outboundTextarea").value);
+    lastRead.outbound = document.getElementById("outboundTextarea").value.trim();
     saveState(); renderAll();
   });
   document.getElementById("returnParseBtn").addEventListener("click", () => {
     state.returnCars = parseDispatchText(document.getElementById("returnTextarea").value);
+    lastRead.return = document.getElementById("returnTextarea").value.trim();
     saveState(); renderAll();
   });
   document.getElementById("calcBtn").addEventListener("click", handleCalculate);
+  document.getElementById("outboundTextarea").addEventListener("input", renderIssues);
+  document.getElementById("returnTextarea").addEventListener("input", renderIssues);
 
   attachTableEvents(document.getElementById("outboundReview"));
   attachTableEvents(document.getElementById("returnReview"));
