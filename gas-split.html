@@ -6,149 +6,104 @@
 <title>アイスホッケー部 配車ガソリン代精算</title>
 <style>
   :root {
-    --bg: #f4f6f8;
-    --card: #ffffff;
-    --border: #dde2e8;
-    --text: #1c2733;
-    --muted: #6b7684;
-    --accent: #2563eb;
-    --accent-dark: #1d4ed8;
-    --ok: #178a4c;
-    --ok-bg: #e6f6ed;
-    --warn: #9a6b00;
-    --warn-bg: #fff6df;
-    --bad: #b3261e;
-    --bad-bg: #fdeaea;
-    --ignored-bg: #eceff2;
+    --bg: #eef1f6; --card: #fff; --soft: #f6f8fb; --border: #dbe1ea; --text: #17202b; --muted: #5d6977;
+    --accent: #1f5fd6; --accent-dark: #1a4fb4; --accent-bg: #eaf1fd;
+    --ok: #12703f; --ok-bg: #e7f5ec; --warn: #8a5f00; --warn-bg: #fff5d9; --bad: #b3261e; --bad-bg: #fdecea;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.6;
-    padding-bottom: 60px;
-  }
-  header {
-    background: var(--accent);
-    color: white;
-    padding: 20px 16px;
-  }
-  header h1 { margin: 0 0 4px; font-size: 1.3rem; }
-  header p { margin: 0; font-size: 0.85rem; opacity: 0.9; }
-  .container { max-width: 900px; margin: 0 auto; padding: 16px; }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px;
-    margin-bottom: 16px;
-  }
-  .card h2 { margin-top: 0; font-size: 1.05rem; }
-  .card h3 { font-size: 0.95rem; color: var(--muted); margin-bottom: 4px; }
-  .hint { font-size: 0.82rem; color: var(--muted); margin: 4px 0 10px; }
-  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
-  input[type=number], input[type=text], input[type=password], select, textarea {
-    font-size: 0.95rem;
-    padding: 7px 9px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: white;
-    color: var(--text);
-    font-family: inherit;
-  }
-  textarea { width: 100%; min-height: 110px; resize: vertical; }
-  .row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
-  .row > div { flex: 1; min-width: 180px; }
-  button {
-    font-size: 0.9rem;
-    padding: 8px 14px;
-    border-radius: 6px;
-    border: 1px solid var(--accent);
-    background: var(--accent);
-    color: white;
-    cursor: pointer;
-  }
+  body { margin: 0; padding-bottom: 48px; background: var(--bg); color: var(--text); line-height: 1.55; font-size: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; }
+  header { background: #12294f; color: #fff; padding: 14px 16px; }
+  header h1 { margin: 0 auto; max-width: 720px; font-size: 1.1rem; }
+  .container { max-width: 752px; margin: 0 auto; padding: 14px 12px 0; }
+  [hidden] { display: none !important; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(18,41,79,.06); }
+  .card h2 { margin: 0 0 12px; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+  .card h3 { margin: 18px 0 8px; font-size: .95rem; }
+  .step { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--accent); color: #fff; font-size: .85rem; }
+  .hint { margin: 4px 0 10px; font-size: .82rem; color: var(--muted); }
+  label { display: block; margin-bottom: 4px; font-size: .8rem; color: var(--muted); }
+  input[type=number], input[type=text], input[type=password], input[type=date], select, textarea {
+    width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px;
+    background: #fff; color: var(--text); font: inherit; font-size: 1rem; }
+  input:disabled { background: var(--soft); color: var(--muted); }
+  textarea { min-height: 130px; resize: vertical; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  button { min-height: 40px; padding: 8px 16px; border: 1px solid var(--accent); border-radius: 9px; background: var(--accent); color: #fff; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
   button:hover { background: var(--accent-dark); }
-  button.secondary { background: white; color: var(--accent); }
-  button.secondary:hover { background: #eef2ff; }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
-  button.small { padding: 3px 8px; font-size: 0.78rem; }
-  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 8px; }
-  table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 0.88rem; }
-  table th, table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
-  table th { background: #f0f2f5; font-weight: 600; }
-  .raw-line { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
-  .route-order { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    border-radius: 16px;
-    padding: 2px 6px 2px 2px;
-    margin: 2px 3px 2px 0;
-    border: 1.5px solid var(--border);
-  }
-  .chip select { border: none; background: transparent; font-size: 0.85rem; padding: 2px; }
-  .chip-ok { border-color: var(--ok); background: var(--ok-bg); }
-  .chip-warn { border-color: var(--warn); background: var(--warn-bg); }
+  button.secondary { background: #fff; color: var(--accent); }
+  button.secondary:hover { background: var(--accent-bg); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.small { min-height: 34px; padding: 5px 12px; font-size: .8rem; }
+  .wide { width: 100%; margin-top: 8px; }
+  .status { margin: 10px 0 0; font-size: .75rem; color: var(--muted); }
+  .status + .status { margin-top: 2px; }
+  .empty-state { margin: 10px 0 0; font-size: .85rem; color: var(--muted); }
+  .error { color: var(--bad); font-size: .85rem; }
+  .alert, #issuesBanner { background: var(--bad-bg); border: 1px solid #efb7b2; color: var(--bad); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: .85rem; }
+  #issuesBanner { display: none; }
+  #issuesBanner ul { margin: 6px 0 0; padding-left: 18px; }
+  #calcBtn { width: 100%; min-height: 54px; font-size: 1.1rem; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(31,95,214,.25); }
+
+  /* 配車の確認 */
+  .car { border: 1px solid var(--border); border-radius: 11px; background: var(--soft); padding: 10px; margin-top: 10px; }
+  .car-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .car-head .driver-select { width: auto; flex: 1 1 170px; font-weight: 700; }
+  .tag { font-size: .78rem; background: #fff; border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px; white-space: nowrap; }
+  .tag-bad { background: var(--bad-bg); border-color: #efb7b2; color: var(--bad); font-weight: 700; }
+  .riders-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; border: 1.5px solid var(--border); border-radius: 20px; background: #fff; padding: 0 2px 0 4px; }
+  .chip select { width: auto; max-width: 180px; min-height: 34px; border: none; background: transparent; padding: 4px; font-size: .9rem; }
+  .chip-ok { border-color: #9fd3b6; background: var(--ok-bg); }
+  .chip-warn { border-color: #e6c25c; background: var(--warn-bg); }
   .chip-bad { border-color: var(--bad); background: var(--bad-bg); }
-  .chip-ignored { border-color: var(--border); background: var(--ignored-bg); color: var(--muted); padding: 3px 8px; }
-  .badge { font-size: 0.68rem; background: #444; color: white; border-radius: 4px; padding: 1px 4px; }
-  .rider-add-btn { font-size: 0.75rem; padding: 3px 7px; margin-left: 4px; }
-  .car-remove-btn, .history-delete-btn { font-size: 0.75rem; padding: 3px 7px; background: white; color: var(--bad); border-color: var(--bad); }
-  .history-card {
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
-    margin-bottom: 10px;
-  }
-  .history-card-header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-  .history-card-total { font-weight: 700; }
-  .empty-state { color: var(--muted); font-size: 0.88rem; padding: 10px 0; }
-  #issuesBanner {
-    display: none;
-    background: var(--bad-bg);
-    border: 1px solid var(--bad);
-    color: var(--bad);
-    border-radius: 8px;
-    padding: 10px 14px;
-    margin-bottom: 14px;
-    font-size: 0.85rem;
-  }
-  #issuesBanner ul { margin: 6px 0 0; padding-left: 20px; }
-  .positive { color: var(--ok); font-weight: 600; }
-  .negative { color: var(--bad); font-weight: 600; }
-  .balance-check { font-size: 0.78rem; color: var(--muted); }
-  .error { color: var(--bad); font-size: 0.85rem; }
-  .maps-status { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
-  details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
-  #calcBtn { font-size: 1rem; padding: 10px 22px; }
-  .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  #modalOverlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(20, 24, 30, 0.5);
-    z-index: 1000;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-  }
+  .chip-ignored { color: var(--muted); background: #eceff3; font-size: .8rem; padding-left: 10px; }
+  .chip .rider-remove { min-height: 30px; padding: 0 8px; border: none; background: transparent; color: var(--muted); font-size: 1.1rem; }
+  .badge { font-size: .68rem; background: #445; color: #fff; border-radius: 4px; padding: 1px 5px; }
+  .rider-add-btn, .car-remove-btn { min-height: 34px; padding: 4px 10px; font-size: .8rem; background: #fff; color: var(--accent); }
+  .car-remove-btn, .history-delete-btn { border-color: transparent; background: transparent; color: var(--bad); }
+  .rider-add-btn:hover, .car-remove-btn:hover, .history-delete-btn:hover { background: var(--accent-bg); }
+  .raw-line, .route-order { margin-top: 6px; font-size: .75rem; color: var(--muted); }
+
+  /* 金額の一覧 */
+  .money { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+  .money-group { border-radius: 11px; padding: 8px 12px 4px; align-self: start; }
+  .money-group h4 { margin: 0 0 2px; font-size: .85rem; }
+  .money-group.pay { background: var(--bad-bg); } .money-group.pay h4, .money-group.pay .money-amount { color: var(--bad); }
+  .money-group.get { background: var(--ok-bg); } .money-group.get h4, .money-group.get .money-amount { color: var(--ok); }
+  .money-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(0,0,0,.07); }
+  .money-name { font-weight: 600; } .money-name small { display: block; font-weight: 400; font-size: .72rem; color: var(--muted); }
+  .money-amount { font-size: 1.2rem; font-weight: 700; white-space: nowrap; }
+  .leg-car { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding: 10px 0; font-size: .9rem; }
+  .leg-car-right { text-align: right; white-space: nowrap; }
+  .leg-summary { font-size: .85rem; margin: 6px 0 10px; }
+
+  details > summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+  .history-card { border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; margin-bottom: 10px; }
+  .history-card-header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+  .history-card-total { font-weight: 700; font-size: 1.05rem; }
+  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+  /* 詳細設定 */
+  .person { border-top: 1px solid var(--border); padding: 10px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .person-name { grid-column: 1 / -1; font-weight: 700; }
+  .person .f-address-wrap { grid-column: 1 / -1; }
+  .save-bar { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; background: #fff; border-top: 2px solid var(--border); padding: 10px 0; }
+  #rosterStatus { margin-right: auto; font-size: .85rem; font-weight: 700; color: var(--warn); }
+
+  #modalOverlay { display: none; position: fixed; inset: 0; z-index: 1000; align-items: center; justify-content: center; padding: 16px; background: rgba(20,24,30,.5); }
   #modalOverlay.open { display: flex; }
-  #modalOverlay .card { max-width: 380px; width: 100%; margin: 0; max-height: 90vh; overflow-y: auto; }
+  #modalOverlay .card { width: 100%; max-width: 380px; max-height: 90vh; overflow-y: auto; margin: 0; }
   #modalOverlay label { margin-top: 8px; }
-  #modalOverlay input[type=text] { width: 100%; }
-  .role-choice { display: flex; gap: 16px; margin: 4px 0 10px; font-size: 0.9rem; color: var(--text); }
-  .role-choice label { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 0.9rem; color: var(--text); }
+  .role-choice { display: flex; gap: 16px; margin: 4px 0 10px; }
+  .role-choice label { display: flex; align-items: center; gap: 4px; margin: 0; font-size: .9rem; color: var(--text); }
 </style>
 </head>
 <body>
 
 <header>
   <h1>アイスホッケー部 配車ガソリン代精算</h1>
-  <p>行き・帰りの配車テキストを貼り付けるだけで、車ごとの走行距離とガソリン代からプレイヤーの精算額を自動計算します。</p>
 </header>
 
 <div class="container" id="loginGate">
@@ -172,113 +127,82 @@
 <div class="container" id="app" hidden>
 
   <div class="card">
-    <h2>基本設定</h2>
-    <div class="row">
-      <div>
-        <label for="priceRegular">レギュラー単価(円/L)</label>
-        <input type="number" id="priceRegular" min="0" step="1">
-      </div>
-      <div>
-        <label for="priceHighOctane">ハイオク単価(円/L)</label>
-        <input type="number" id="priceHighOctane" min="0" step="1">
-      </div>
-      <div>
-        <label for="priceDiesel">軽油単価(円/L)</label>
-        <input type="number" id="priceDiesel" min="0" step="1">
-      </div>
-      <div>
-        <label for="rinkSelect">行き先リンク(行きの目的地)</label>
-        <select id="rinkSelect"></select>
-      </div>
-      <div>
-        <label>出発地</label>
-        <input type="text" value="東京医科大学" disabled>
-      </div>
-      <div>
-        <label for="dateInput">日付</label>
-        <input type="date" id="dateInput">
-      </div>
+    <h2><span class="step">1</span>日付と行き先</h2>
+    <div class="grid2">
+      <div><label for="dateInput">日付</label><input type="date" id="dateInput"></div>
+      <div><label for="rinkSelect">リンク</label><select id="rinkSelect"></select></div>
     </div>
-    <p class="hint">運転手ごとの燃料種別(レギュラー/ハイオク/軽油)に応じて、単価が自動的に使い分けられます。</p>
-    <p class="maps-status" id="mapsStatus">Google Maps: 読み込み中...</p>
-    <p class="maps-status" id="syncStatus">共有データ: 読み込み中...</p>
+    <label>ガソリン単価(円/L)</label>
+    <div class="grid3">
+      <div><label for="priceRegular">レギュラー</label><input type="number" id="priceRegular" min="0" step="1" inputmode="numeric"></div>
+      <div><label for="priceHighOctane">ハイオク</label><input type="number" id="priceHighOctane" min="0" step="1" inputmode="numeric"></div>
+      <div><label for="priceDiesel">軽油</label><input type="number" id="priceDiesel" min="0" step="1" inputmode="numeric"></div>
+    </div>
+    <p class="status" id="mapsStatus">Google Maps: 読み込み中...</p>
+    <p class="status" id="syncStatus">共有データ: 読み込み中...</p>
   </div>
 
   <div class="card">
-    <h2>行き(大学 → リンク)の配車テキスト</h2>
-    <p class="hint">全員が東京医科大学から同じリンクへ向かうため、走行距離は共通です(車の燃費だけが異なります)。「〇〇さん車 △△さん」形式で貼り付けてください。</p>
-    <textarea id="outboundTextarea" placeholder="例)&#10;〇〇さん車　△△さん&#10;□□車　マネ道具"></textarea>
-    <div class="actions" style="margin-top:8px;">
-      <button type="button" id="outboundParseBtn">解析する</button>
-      <span class="hint" style="margin:0;">※解析すると下の表は貼り付けた内容から作り直されます</span>
-    </div>
+    <h2><span class="step">2</span>行きの配車(大学 → リンク)</h2>
+    <textarea id="outboundTextarea" aria-label="行きの配車" placeholder="LINEの配車をここに貼り付け&#10;例) 〇〇さん車　△△さん"></textarea>
+    <button type="button" id="outboundParseBtn" class="wide secondary">読み取る</button>
     <div id="outboundReview"></div>
   </div>
 
   <div class="card">
-    <h2>帰り(リンク → 各自の自宅)の配車テキスト</h2>
-    <p class="hint">運転手の自宅が必ず最後になるように経路を計算します。同乗者はプレイヤー・マネージャーどちらでも構いません(精算はプレイヤーのみ)。</p>
-    <textarea id="returnTextarea" placeholder="例)&#10;〇〇さん車　△△さん&#10;□□車　マネ道具"></textarea>
-    <div class="actions" style="margin-top:8px;">
-      <button type="button" id="returnParseBtn">解析する</button>
-      <span class="hint" style="margin:0;">※解析すると下の表は貼り付けた内容から作り直されます</span>
-    </div>
+    <h2><span class="step">3</span>帰りの配車(リンク → 自宅)</h2>
+    <textarea id="returnTextarea" aria-label="帰りの配車" placeholder="LINEの配車をここに貼り付け&#10;例) 〇〇さん車　△△さん&#10;□□車(後ろに何もなければ直帰)"></textarea>
+    <button type="button" id="returnParseBtn" class="wide secondary">読み取る</button>
     <div id="returnReview"></div>
   </div>
 
   <div id="issuesBanner"></div>
-
-  <div class="card">
-    <div class="actions">
-      <button type="button" id="calcBtn" disabled>計算する</button>
-      <span class="hint" style="margin:0;">未確定(黄色/赤色)の人がいると計算できません。表の中で人を選択するか「除外」してください。</span>
-    </div>
-  </div>
+  <button type="button" id="calcBtn" disabled>計算する</button>
 
   <div class="card" id="resultsSection" style="display:none;">
-    <h2>結果</h2>
-    <h3>行きの精算</h3>
-    <div id="outboundResult"></div>
-    <h3 style="margin-top:20px;">帰りの精算</h3>
-    <div id="returnResult"></div>
-    <h3 style="margin-top:20px;">合計(行き+帰り)</h3>
+    <h2>精算(行き+帰り)</h2>
     <div id="combinedResult"></div>
+    <details><summary>行きの内訳</summary><div id="outboundResult"></div></details>
+    <details><summary>帰りの内訳・経路</summary><div id="returnResult"></div></details>
   </div>
 
   <div class="card" id="mapCard" style="display:none;">
     <h2>経路の地図</h2>
     <p class="hint" id="mapCaption"></p>
-    <div id="routeMap" style="width:100%; height:360px; border-radius:8px; overflow:hidden;"></div>
+    <div id="routeMap" style="width:100%; height:360px; border-radius:9px; overflow:hidden;"></div>
   </div>
 
   <div class="card">
-    <h2>保存履歴(日付ごとの合計)</h2>
-    <p class="hint">「計算する」を押すと、上で指定した日付の記録として自動的に保存されます(同じ日付で再計算すると上書きされます)。</p>
-    <h3>合計金額(保存されている全期間の精算額)</h3>
+    <h2>これまでの合計</h2>
     <div id="historyTotals"></div>
-    <h3 style="margin-top:20px;">日付ごとの記録</h3>
-    <div id="historyPanel"></div>
+    <details><summary>日付ごとの記録(内訳・削除)</summary>
+      <p class="hint">計算すると、その日付の記録が自動で保存されます(同じ日付は上書き)。</p>
+      <div id="historyPanel"></div>
+    </details>
   </div>
 
   <div class="card">
     <details>
-      <summary>詳細設定(住所・燃費の編集、データのリセット)</summary>
-      <p class="hint">住所が未設定の人や、運転手の燃費・燃料種別(レギュラー/ハイオク/軽油)を変更したい場合はここで入力してください。一度入力すれば次回以降も保存されます。</p>
+      <summary>詳細設定(住所・車・燃費)</summary>
+      <p class="hint">変更したら「保存する」を押してください。車を出さない人は「無し」にします。住所を空にすると最初の住所に戻ります。</p>
       <div id="rosterPanel"></div>
-      <p style="margin-top:16px;">
-        <button type="button" id="logoutBtn" class="secondary">ログアウト(番号の入力に戻る)</button>
-      </p>
-      <label for="rosterFile">名簿ファイル(roster.json)を読み込んで差し替える</label>
-      <input type="file" id="rosterFile" accept=".json,application/json">
-      <p class="hint" id="rosterFileStatus"></p>
-      <p>
-        <button type="button" id="resetBtn" class="secondary">ローカルデータを全てリセット</button>
-        <button type="button" id="resetConfirmBtn" style="display:none; background:var(--bad); border-color:var(--bad);">本当に全て削除する</button>
-        <button type="button" id="resetCancelBtn" class="secondary" style="display:none;">キャンセル</button>
-      </p>
-      <p class="hint">
-        ※このページのGoogle Maps APIキーはページ内に直接埋め込まれています。部内利用のみを想定していますが、公開する場合はGoogle Cloud Consoleでリファラー制限をかけることを推奨します(file://で開く場合はリファラーが送られないため、制限を使うにはローカルサーバー経由での起動が必要です)。
-      </p>
+      <div class="save-bar">
+        <span id="rosterStatus"></span>
+        <button type="button" id="rosterRevertBtn" class="secondary" disabled>元に戻す</button>
+        <button type="button" id="rosterSaveBtn" disabled>保存する</button>
+      </div>
+      <details>
+        <summary>管理(名簿の差し替え・ログアウト)</summary>
+        <label for="rosterFile">名簿ファイル(roster.json)を読み込んで差し替える</label>
+        <input type="file" id="rosterFile" accept=".json,application/json">
+        <p class="hint" id="rosterFileStatus"></p>
+        <div class="actions">
+          <button type="button" id="logoutBtn" class="secondary">ログアウト</button>
+          <button type="button" id="resetBtn" class="secondary">この端末のデータを消す</button>
+          <button type="button" id="resetConfirmBtn" style="display:none; background:var(--bad); border-color:var(--bad);">本当に消す</button>
+          <button type="button" id="resetCancelBtn" class="secondary" style="display:none;">キャンセル</button>
+        </div>
+      </details>
     </details>
   </div>
 
@@ -319,7 +243,7 @@ const RINKS = [
   "埼玉アイスアリーナ",
   "江戸川スポーツランド",
 ];
-const DEFAULT_EFFICIENCY = 12;
+const NO_CAR = "無し";
 // 人として数えない語(退部した人の名前は名簿側で追加)
 const BASE_IGNORE_TOKENS = ["マネ道具", "道具", "マネ"];
 let IGNORE_TOKENS = BASE_IGNORE_TOKENS;
@@ -358,7 +282,6 @@ function loadState() {
     history: get("history", []),
     prices: Object.assign({}, DEFAULT_PRICES, get("prices", {})),
     selectedRink: localStorage.getItem(STORAGE_PREFIX + "lastRink") || RINKS[0],
-    addressChoice: {},
     historyOpenDate: null,
     historyDeleteArmed: null,
     outboundCars: [],
@@ -433,6 +356,7 @@ function setSyncStatus(text) {
 }
 let sharedSaveTimer = null;
 let syncQueue = Promise.resolve();
+let lastSyncOk = false;
 function queueSharedSave() {
   clearTimeout(sharedSaveTimer);
   sharedSaveTimer = setTimeout(syncShared, 500);
@@ -455,8 +379,10 @@ function syncShared() {
       syncBase = merged;
       persistLocal("syncBase", syncBase);
       applyShared(mergeShared(sent, sharedSnapshot(), merged)); // 通信中に行った変更は残す
+      lastSyncOk = true;
       setSyncStatus("共有データ: 同期済み(全員に共有されています)");
     } catch (e) {
+      lastSyncOk = false;
       console.error("Firestore sync failed", e);
       setSyncStatus("共有データ: 同期に失敗しました(ネット接続を確認してください。変更はこの端末に保存され、次回の同期で反映されます)");
     }
@@ -481,7 +407,7 @@ function resolveAddress(id) {
   if (state.addressOverrides[id]) return toMapQuery(state.addressOverrides[id]);
   const p = getPerson(id);
   if (!p) return "";
-  if (p.addressOptions) return toMapQuery(state.addressChoice[id] || usualOption(p));
+  if (p.addressOptions) return toMapQuery(usualOption(p));
   return toMapQuery(p.address || "");
 }
 // 端末の時刻での今日(toISOString は世界標準時なので、日本の朝9時までは前日になる)
@@ -498,17 +424,16 @@ function getCarInfo(id) {
   return DRIVER_FUEL_INFO[id];
 }
 function getEfficiency(id) {
-  if (!id) return DEFAULT_EFFICIENCY;
   if (state.efficiencyByDriver[id] !== undefined) return state.efficiencyByDriver[id];
   const car = getCarInfo(id);
-  return car ? car.efficiency : DEFAULT_EFFICIENCY;
+  return car ? car.efficiency : null;
 }
 function getFuelType(id) {
-  if (!id) return "レギュラー";
   if (state.fuelTypeOverrides[id]) return state.fuelTypeOverrides[id];
   const car = getCarInfo(id);
-  return car ? car.fuelType : "レギュラー";
+  return car ? car.fuelType : NO_CAR;
 }
+function hasCar(id) { return getFuelType(id) !== NO_CAR && getEfficiency(id) > 0; }
 function getPriceForFuelType(fuelType) {
   return state.prices[fuelType] !== undefined ? state.prices[fuelType] : state.prices["レギュラー"];
 }
@@ -887,54 +812,35 @@ function personOptionsHtml(selectedId, placeholder) {
 }
 
 function carRowHtml(car, idx, leg) {
-  const eff = car.driverId ? getEfficiency(car.driverId) : null;
-  const fuelType = car.driverId ? getFuelType(car.driverId) : "";
-  const effDisplay = car.driverId
-    ? `${eff} km/L${fuelType ? "(" + escapeHtml(fuelType) + ")" : ""}`
-    : `<span class="hint" style="margin:0;">運転手未定</span>`;
+  const data = `data-leg="${leg}" data-car="${idx}"`;
+  const carTag = !car.driverId ? '<span class="tag tag-bad">運転手を選んでください</span>'
+    : hasCar(car.driverId) ? `<span class="tag">${getEfficiency(car.driverId)} km/L・${escapeHtml(getFuelType(car.driverId))}</span>`
+    : '<span class="tag tag-bad">車なし</span>';
   const ridersHtml = car.riders.map((r, ri) => {
-    if (r.status === "ignored") {
-      return `<span class="chip chip-ignored">${escapeHtml(r.token)}(除外)
-        <button type="button" class="small rider-remove" data-leg="${leg}" data-car="${idx}" data-rider="${ri}" title="削除">×</button>
-      </span>`;
-    }
-    const cls = r.resolvedId ? (["exact", "alias"].includes(r.status) ? "chip-ok" : "chip-warn") : "chip-bad";
+    const remove = `<button type="button" class="rider-remove" ${data} data-rider="${ri}" aria-label="削除">×</button>`;
+    if (r.status === "ignored") return `<span class="chip chip-ignored">${escapeHtml(r.token)}(除外)${remove}</span>`;
+    const cls = r.resolvedId ? (["exact", "alias", "manual"].includes(r.status) ? "chip-ok" : "chip-warn") : "chip-bad";
     const person = r.resolvedId ? getPerson(r.resolvedId) : null;
     const roleBadge = person && person.role === "manager" ? '<span class="badge">マネ</span>' : "";
-    let addressPicker = "";
-    if (leg === "return" && person && person.addressOptions) {
-      const chosen = state.addressChoice[person.id] || usualOption(person);
-      addressPicker = `<select class="meri-select" data-leg="${leg}" data-car="${idx}" data-rider="${ri}">
-        ${person.addressOptions.map(a => `<option value="${escapeHtml(a)}" ${a === chosen ? "selected" : ""}>${escapeHtml(a)}</option>`).join("")}
-      </select>`;
-    }
-    const base = personOptionsHtml(r.resolvedId, "「" + r.token + "」?");
     return `<span class="chip ${cls}">
-      <select class="rider-select" data-leg="${leg}" data-car="${idx}" data-rider="${ri}">
-        ${base}
+      <select class="rider-select" ${data} data-rider="${ri}">
+        ${personOptionsHtml(r.resolvedId, "「" + r.token + "」?")}
         <option value="__ignore__">(除外・人名ではない)</option>
-      </select>${roleBadge}${addressPicker}
-      <button type="button" class="small rider-remove" data-leg="${leg}" data-car="${idx}" data-rider="${ri}" title="削除">×</button>
-    </span>`;
-  }).join(" ");
-
-  return `<tr>
-    <td>
-      <select class="driver-select" data-leg="${leg}" data-car="${idx}">${personOptionsHtml(car.driverId, "運転手?")}</select>
-      <div class="raw-line">${escapeHtml(car.rawLine)}</div>
-    </td>
-    <td>${effDisplay}</td>
-    <td class="riders-cell">${ridersHtml}
-      <button type="button" class="small rider-add-btn" data-leg="${leg}" data-car="${idx}">＋追加</button>
-    </td>
-    <td><button type="button" class="small car-remove-btn" data-leg="${leg}" data-car="${idx}">この行を削除</button></td>
-  </tr>`;
+      </select>${roleBadge}${remove}</span>`;
+  }).join("");
+  return `<div class="car">
+    <div class="car-head">
+      <select class="driver-select" ${data} aria-label="運転手">${personOptionsHtml(car.driverId, "運転手?")}</select>
+      ${carTag}
+      <button type="button" class="car-remove-btn" ${data}>この車を削除</button>
+    </div>
+    <div class="riders-cell">${ridersHtml}<button type="button" class="rider-add-btn" ${data}>＋ 同乗者</button></div>
+    <div class="raw-line">貼り付けた行: ${escapeHtml(car.rawLine)}</div>
+  </div>`;
 }
 
 function renderReviewTable(cars, leg) {
-  if (cars.length === 0) return `<p class="empty-state">まだ解析していません。上のテキストを貼り付けて「解析する」を押してください。</p>`;
-  return `<div class="table-scroll"><table><thead><tr><th>運転手</th><th>燃費</th><th>同乗者</th><th></th></tr></thead>
-    <tbody>${cars.map((c, i) => carRowHtml(c, i, leg)).join("")}</tbody></table></div>`;
+  return cars.map((c, i) => carRowHtml(c, i, leg)).join("");
 }
 
 function getBlockingIssues() {
@@ -942,7 +848,10 @@ function getBlockingIssues() {
   function checkCars(cars, legLabel, needsAddress) {
     cars.forEach((car, i) => {
       if (!car.driverId) issues.push(`${legLabel} ${i + 1}行目: 運転手が未確定です(${car.rawLine})`);
-      else if (needsAddress && resolveAddress(car.driverId) === "") {
+      else if (!hasCar(car.driverId)) {
+        const p = getPerson(car.driverId);
+        issues.push(`${legLabel}: ${p ? p.name : car.driverId} さんの車が「無し」です(詳細設定で車と燃費を登録して保存してください)`);
+      } else if (needsAddress && resolveAddress(car.driverId) === "") {
         const p = getPerson(car.driverId);
         issues.push(`${legLabel}: ${p ? p.name : car.driverId} さんの住所が未設定です(詳細設定で入力してください)`);
       }
@@ -961,35 +870,75 @@ function getBlockingIssues() {
   return Array.from(new Set(issues));
 }
 
+let rosterDraft = {}; // 保存ボタンを押す前の変更 { id: { address, fuel, eff } }
+function defaultAddress(p) { return p.addressOptions ? usualOption(p) : (p.address || ""); }
 function renderRosterPanel() {
-  const roster = getRoster();
-  const panel = document.getElementById("rosterPanel");
-  panel.innerHTML = `<div class="table-scroll"><table><thead><tr><th>名前</th><th>役割</th><th>住所/最寄り駅</th><th>燃費(km/L)</th></tr></thead><tbody>
-    ${roster.map(p => {
-      const hasOptions = !!p.addressOptions;
-      const current = state.addressOverrides[p.id] !== undefined ? state.addressOverrides[p.id] : (hasOptions ? "" : (p.address || ""));
-      const addrOverridden = state.addressOverrides[p.id] !== undefined;
-      const effValue = getEfficiency(p.id);
-      const fuelType = getFuelType(p.id);
-      const effOverridden = state.efficiencyByDriver[p.id] !== undefined;
-      const fuelOverridden = state.fuelTypeOverrides[p.id] !== undefined;
-      return `<tr>
-        <td>${escapeHtml(p.name)}${p.nickname ? "(" + escapeHtml(p.nickname) + ")" : ""}</td>
-        <td>${p.role === "player" ? "プレイヤー" : "マネージャー"}</td>
-        <td>
-          <input type="text" class="roster-address-input" data-id="${escapeHtml(p.id)}" value="${escapeHtml(current)}" placeholder="${hasOptions ? escapeHtml(p.addressOptions.join(" / ")) : "未設定"}" style="width:200px;">
-          ${addrOverridden ? `<button type="button" class="small roster-reset-btn" data-id="${escapeHtml(p.id)}">戻す</button>` : ""}
-        </td>
-        <td>
-          <input type="number" min="1" step="0.1" class="roster-efficiency-input" data-id="${escapeHtml(p.id)}" value="${effValue}" style="width:60px;"> km/L
-          <select class="roster-fueltype-select" data-id="${escapeHtml(p.id)}">
-            ${FUEL_TYPES.map(ft => `<option value="${escapeHtml(ft)}" ${ft === fuelType ? "selected" : ""}>${escapeHtml(ft)}</option>`).join("")}
-          </select>
-          ${(effOverridden || fuelOverridden) ? `<button type="button" class="small roster-eff-reset-btn" data-id="${escapeHtml(p.id)}">既定値に戻す</button>` : ""}
-        </td>
-      </tr>`;
-    }).join("")}
-  </tbody></table></div>`;
+  let group = "";
+  document.getElementById("rosterPanel").innerHTML = getRoster().map(p => {
+    const draft = rosterDraft[p.id] || {};
+    const address = draft.address ?? state.addressOverrides[p.id] ?? defaultAddress(p);
+    const fuel = draft.fuel ?? getFuelType(p.id);
+    const eff = draft.eff ?? getEfficiency(p.id) ?? "";
+    const title = p.role === "player" ? "プレイヤー" : "マネージャー";
+    const heading = title === group ? "" : `<h3>${title}</h3>`;
+    group = title;
+    const id = escapeHtml(p.id);
+    return `${heading}<div class="person">
+      <div class="person-name">${escapeHtml(p.name)}${p.nickname ? "(" + escapeHtml(p.nickname) + ")" : ""}</div>
+      <div class="f-address-wrap"><label>住所・最寄り駅</label><input type="text" class="roster-address-input" data-id="${id}" data-field="address" value="${escapeHtml(address)}" placeholder="未設定"></div>
+      <div><label>車</label><select class="roster-fueltype-select" data-id="${id}" data-field="fuel">
+        ${[NO_CAR].concat(FUEL_TYPES).map(ft => `<option ${ft === fuel ? "selected" : ""}>${escapeHtml(ft)}</option>`).join("")}
+      </select></div>
+      <div><label>燃費(km/L)</label><input type="number" min="1" step="0.1" inputmode="decimal" class="roster-efficiency-input" data-id="${id}" data-field="eff" value="${fuel === NO_CAR ? "" : escapeHtml(eff)}" ${fuel === NO_CAR ? "disabled" : ""}></div>
+    </div>`;
+  }).join("");
+}
+function updateRosterBar(message) {
+  const dirty = Object.keys(rosterDraft).length > 0;
+  document.getElementById("rosterSaveBtn").disabled = !dirty;
+  document.getElementById("rosterRevertBtn").disabled = !dirty;
+  document.getElementById("rosterStatus").textContent = message || (dirty ? "まだ保存していません" : "");
+}
+function editRoster(event) {
+  const { id, field } = event.target.dataset;
+  if (!field) return;
+  rosterDraft[id] = Object.assign({}, rosterDraft[id], { [field]: event.target.value });
+  if (field === "fuel") {
+    const eff = event.target.closest(".person").querySelector(".roster-efficiency-input");
+    eff.disabled = event.target.value === NO_CAR;
+  }
+  updateRosterBar();
+}
+async function saveRoster() {
+  const changes = Object.entries(rosterDraft);
+  const nameOf = id => (getPerson(id) || { name: id }).name;
+  for (const [id, d] of changes) {
+    if (d.fuel === undefined && d.eff === undefined) continue;
+    if ((d.fuel ?? getFuelType(id)) !== NO_CAR && !(Number(d.eff ?? getEfficiency(id)) > 0)) {
+      return updateRosterBar(`${nameOf(id)}さんの燃費を入力してください`);
+    }
+  }
+  // 最初の値と同じものは上書きとして残さない
+  const put = (map, id, value, base) => { if (value === base) delete map[id]; else map[id] = value; };
+  changes.forEach(([id, d]) => {
+    const person = getPerson(id);
+    if (!person) return;
+    if (d.address !== undefined) put(state.addressOverrides, id, d.address.trim() || defaultAddress(person), defaultAddress(person));
+    if (d.fuel === undefined && d.eff === undefined) return;
+    const car = getCarInfo(id);
+    const fuel = d.fuel ?? getFuelType(id);
+    const eff = Number(d.eff ?? getEfficiency(id));
+    put(state.fuelTypeOverrides, id, fuel, car ? car.fuelType : NO_CAR);
+    if (fuel === NO_CAR) delete state.efficiencyByDriver[id];
+    else put(state.efficiencyByDriver, id, eff, car ? car.efficiency : null);
+  });
+  rosterDraft = {};
+  saveState();
+  renderAll();
+  updateRosterBar("保存中...");
+  clearTimeout(sharedSaveTimer);
+  await syncShared();
+  updateRosterBar(lastSyncOk ? "保存しました" : "この端末に保存しました(共有は次の同期で反映されます)");
 }
 
 function renderAll() {
@@ -1017,66 +966,55 @@ function formatSigned(amt) {
   return amt >= 0 ? `受け取る ¥${r.toLocaleString()}` : `支払う ¥${r.toLocaleString()}`;
 }
 
+// 支払う人・受け取る人に分けて、金額の大きい順に並べる
+function moneyGroups(entries) {
+  const group = (title, cls, list) => list.length ? `<div class="money-group ${cls}"><h4>${title}</h4>${list.map(e =>
+    `<div class="money-row"><span class="money-name">${escapeHtml(e.name)}${e.sub ? `<small>${e.sub}</small>` : ""}</span><span class="money-amount">¥${Math.round(Math.abs(e.amount)).toLocaleString()}</span></div>`
+  ).join("")}</div>` : "";
+  return `<div class="money">
+    ${group("支払う人", "pay", entries.filter(e => e.amount < 0).sort((a, b) => a.amount - b.amount))}
+    ${group("受け取る人", "get", entries.filter(e => e.amount >= 0).sort((a, b) => b.amount - a.amount))}
+  </div>`;
+}
+function personName(id) { const p = getPerson(id); return p ? p.name : id; }
+
 function renderLegResult(label, legResult, legKey) {
   if (!legResult) return `<p class="empty-state">${label}の配車情報がありません。</p>`;
   if (legResult.error) return `<p class="error">${label}の経路取得に失敗しました: ${escapeHtml(legResult.error)}</p>`;
-
-  const carsRows = legResult.cars.map((c, i) => {
-    const person = getPerson(c.driverId);
-    const name = person ? person.name : c.driverId;
-    const km = (c.distanceMeters / 1000).toFixed(1);
-    const orderLine = c.orderedNames && c.orderedNames.length
-      ? `<div class="route-order">経路順: リンク → ${c.orderedNames.map(escapeHtml).join(" → ")} → ${escapeHtml(name)}宅</div>`
-      : (c.orderedNames ? `<div class="route-order">経路: リンク → ${escapeHtml(name)}宅</div>` : "");
-    const net = c.cost - legResult.settlement.fairShare;
-    const mapBtn = legKey === "outbound"
-      ? `<button type="button" class="small map-btn" data-leg="outbound">地図で見る</button>`
-      : `<button type="button" class="small map-btn" data-leg="return" data-car-idx="${i}">地図で見る</button>`;
-    const insuranceNote = c.insurance ? `<div class="route-order">内、保険代 ¥${Math.round(c.insurance).toLocaleString()}</div>` : "";
-    return `<tr>
-      <td>${escapeHtml(name)}${orderLine}</td>
-      <td>${km} km</td>
-      <td>${c.efficiency} km/L${c.fuelType ? "(" + escapeHtml(c.fuelType) + ")" : ""}</td>
-      <td>¥${Math.round(c.cost).toLocaleString()}${insuranceNote}</td>
-      <td class="${net >= 0 ? "positive" : "negative"}">${formatSigned(net)}</td>
-      <td>${mapBtn}</td>
-    </tr>`;
+  const cars = legResult.cars.map((c, i) => {
+    const name = personName(c.driverId);
+    const route = c.orderedNames ? `<div class="route-order">リンク → ${c.orderedNames.map(n => escapeHtml(n) + " → ").join("")}${escapeHtml(name)}宅</div>` : "";
+    const insurance = c.insurance ? `<div class="route-order">内、保険代 ¥${Math.round(c.insurance).toLocaleString()}</div>` : "";
+    return `<div class="leg-car">
+      <div><strong>${escapeHtml(name)}さんの車</strong>
+        <div class="route-order">${(c.distanceMeters / 1000).toFixed(1)} km・${c.efficiency} km/L・${escapeHtml(c.fuelType)}</div>${route}</div>
+      <div class="leg-car-right"><strong>¥${Math.round(c.cost).toLocaleString()}</strong>${insurance}
+        <div><button type="button" class="small secondary map-btn" data-leg="${legKey}" data-car-idx="${i}">地図</button></div></div>
+    </div>`;
   }).join("");
-
-  const errorsHtml = legResult.errors && legResult.errors.length
-    ? `<p class="error">一部の車で経路取得に失敗しました: ${legResult.errors.map(escapeHtml).join(" / ")}<br>この車が抜けた金額なので、履歴には保存していません。詳細設定で住所を直して、もう一度計算してください。</p>` : "";
-
-  const peopleRows = Object.entries(legResult.settlement.perPerson).map(([id, amt]) => {
-    const p = getPerson(id);
-    const name = p ? p.name : id;
-    return `<tr><td>${escapeHtml(name)}</td><td class="${amt >= 0 ? "positive" : "negative"}">${formatSigned(amt)}</td></tr>`;
-  }).join("");
-
-  return `
-    ${errorsHtml}
-    <div class="table-scroll"><table><thead><tr><th>運転手</th><th>距離</th><th>燃費</th><th>費用</th><th>収支</th><th>地図</th></tr></thead><tbody>${carsRows}</tbody></table></div>
-    <p>合計: ¥${Math.round(legResult.settlement.totalCost).toLocaleString()} ／ 参加人数: ${Object.keys(legResult.settlement.perPerson).length}人 ／ 一人あたり: ¥${Math.round(legResult.settlement.fairShare).toLocaleString()}</p>
-    <div class="table-scroll"><table><thead><tr><th>プレイヤー</th><th>精算額</th></tr></thead><tbody>${peopleRows}</tbody></table></div>
-    <p class="balance-check">収支確認(0に近いほど正しい): ¥${legResult.settlement.balanceCheck.toFixed(2)}</p>
-  `;
+  const entries = Object.entries(legResult.settlement.perPerson).map(([id, amount]) => ({ name: personName(id), amount }));
+  return `${cars}
+    <p class="leg-summary">合計 ¥${Math.round(legResult.settlement.totalCost).toLocaleString()} ÷ ${entries.length}人 = 一人 ¥${Math.round(legResult.settlement.fairShare).toLocaleString()}</p>
+    ${moneyGroups(entries)}`;
 }
 
 function renderCombined(outbound, ret) {
   const outboundOk = outbound && !outbound.error;
   const returnOk = ret && !ret.error;
-  if (!outboundOk && !returnOk) return `<p class="empty-state">結果がありません。</p>`;
+  const failed = [];
+  if (outbound && outbound.error) failed.push("行き " + outbound.error);
+  if (ret && ret.errors) ret.errors.forEach(e => failed.push("帰り " + e));
+  const alert = failed.length ? `<div class="alert">経路が取得できない車があります(${failed.map(escapeHtml).join(" / ")})。金額が不完全なので、履歴には保存していません。詳細設定で住所を直して、もう一度計算してください。</div>` : "";
+  if (!outboundOk && !returnOk) return alert || `<p class="empty-state">結果がありません。</p>`;
   const ids = new Set();
   if (outboundOk) Object.keys(outbound.settlement.perPerson).forEach(id => ids.add(id));
   if (returnOk) Object.keys(ret.settlement.perPerson).forEach(id => ids.add(id));
-  const rows = Array.from(ids).map(id => {
+  const entries = Array.from(ids).map(id => {
     const o = outboundOk ? (outbound.settlement.perPerson[id] || 0) : 0;
     const r = returnOk ? (ret.settlement.perPerson[id] || 0) : 0;
-    const total = o + r;
-    const p = getPerson(id);
-    const name = p ? p.name : id;
-    return `<tr><td>${escapeHtml(name)}</td><td>${formatSigned(o)}</td><td>${formatSigned(r)}</td><td class="${total >= 0 ? "positive" : "negative"}"><strong>${formatSigned(total)}</strong></td></tr>`;
-  }).join("");
-  return `<div class="table-scroll"><table><thead><tr><th>プレイヤー</th><th>行き</th><th>帰り</th><th>合計</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return { name: personName(id), amount: o + r, sub: outboundOk && returnOk ? `行き ${formatSigned(o)}・帰り ${formatSigned(r)}` : "" };
+  });
+  return alert + moneyGroups(entries);
 }
 
 function renderResults() {
@@ -1155,44 +1093,39 @@ function computeHistoryTotals() {
 function renderHistoryTotals() {
   const container = document.getElementById("historyTotals");
   if (!state.history || state.history.length === 0) {
-    container.innerHTML = `<p class="empty-state">記録が保存されるとここに全期間の合計が表示されます。</p>`;
+    container.innerHTML = `<p class="empty-state">まだ記録がありません。</p>`;
     return;
   }
-  const totals = computeHistoryTotals();
-  const entries = Object.entries(totals).sort((a, b) => a[0].localeCompare(b[0], "ja"));
-  container.innerHTML = `<div class="table-scroll"><table><thead><tr><th>プレイヤー</th><th>合計精算額</th></tr></thead><tbody>
-    ${entries.map(([name, amt]) => `<tr><td>${escapeHtml(name)}</td><td class="${amt >= 0 ? "positive" : "negative"}"><strong>${formatSigned(amt)}</strong></td></tr>`).join("")}
-  </tbody></table></div>`;
+  const entries = Object.entries(computeHistoryTotals()).map(([name, amount]) => ({ name, amount }));
+  container.innerHTML = moneyGroups(entries);
 }
 
 function renderHistory() {
   const container = document.getElementById("historyPanel");
   renderHistoryTotals();
   if (!state.history || state.history.length === 0) {
-    container.innerHTML = `<p class="empty-state">まだ保存された記録はありません。「計算する」を押すと、指定した日付の記録として自動的に保存されます。</p>`;
+    container.innerHTML = `<p class="empty-state">まだ記録がありません。</p>`;
     return;
   }
+  const yen = v => v != null ? "¥" + v.toLocaleString() : "-";
   const sorted = [...state.history].sort((a, b) => b.date.localeCompare(a.date));
   container.innerHTML = sorted.map(h => {
     const open = state.historyOpenDate === h.date;
-    const detail = open ? `<div class="table-scroll" style="margin-top:8px;"><table><thead><tr><th>プレイヤー</th><th>金額</th></tr></thead><tbody>
-        ${h.perPerson.map(p => `<tr><td>${escapeHtml(p.name)}</td><td class="${p.amount >= 0 ? "positive" : "negative"}">${formatSigned(p.amount)}</td></tr>`).join("")}
-      </tbody></table></div>` : "";
+    const date = escapeHtml(h.date);
     return `<div class="history-card">
       <div class="history-card-header">
-        <div><strong>${escapeHtml(h.date)}</strong> <span class="hint" style="margin:0;">${escapeHtml(h.rink || "")}</span></div>
-        <div class="history-card-total">合計 ¥${h.combinedTotal.toLocaleString()}</div>
+        <div><strong>${date}</strong> <span class="hint">${escapeHtml(h.rink || "")}</span></div>
+        <div class="history-card-total">${yen(h.combinedTotal)}</div>
       </div>
-      <p class="hint" style="margin:4px 0;">行き: ${h.outboundTotal != null ? "¥" + h.outboundTotal.toLocaleString() : "-"} ／ 帰り: ${h.returnTotal != null ? "¥" + h.returnTotal.toLocaleString() : "-"}</p>
+      <p class="hint">行き ${yen(h.outboundTotal)} ／ 帰り ${yen(h.returnTotal)}</p>
       <div class="actions">
-        <button type="button" class="small history-detail-btn" data-date="${escapeHtml(h.date)}">${open ? "内訳を閉じる" : "内訳を見る"}</button>
+        <button type="button" class="small secondary history-detail-btn" data-date="${date}">${open ? "内訳を閉じる" : "内訳を見る"}</button>
         ${state.historyDeleteArmed === h.date
-          ? `<button type="button" class="small history-delete-confirm-btn" data-date="${escapeHtml(h.date)}" style="background:var(--bad);color:white;">本当に削除する</button>
-             <button type="button" class="small secondary history-delete-cancel-btn" data-date="${escapeHtml(h.date)}">キャンセル</button>`
-          : `<button type="button" class="small history-delete-btn" data-date="${escapeHtml(h.date)}">この記録を削除</button>`
-        }
+          ? `<button type="button" class="small history-delete-confirm-btn" data-date="${date}" style="background:var(--bad);border-color:var(--bad);">本当に削除する</button>
+             <button type="button" class="small secondary history-delete-cancel-btn" data-date="${date}">キャンセル</button>`
+          : `<button type="button" class="small history-delete-btn" data-date="${date}">この記録を削除</button>`}
       </div>
-      ${detail}
+      ${open ? moneyGroups(h.perPerson) : ""}
     </div>`;
   }).join("");
 }
@@ -1219,6 +1152,7 @@ async function handleCalculate() {
     state.results = { outbound: outboundResult, return: returnResult };
     renderResults();
     saveHistoryRecord();
+    document.getElementById("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) {
     alert("計算中にエラーが発生しました: " + e.message);
   } finally {
@@ -1266,11 +1200,6 @@ function attachTableEvents(container) {
       else if (val) { r.resolvedId = val; r.status = "manual"; state.aliasMap[normalizeToken(r.token)] = val; }
       else { r.resolvedId = null; }
       saveState(); renderAll();
-    } else if (t.matches(".meri-select")) {
-      const leg = t.dataset.leg, carIdx = t.dataset.car, riderIdx = t.dataset.rider;
-      const r = carsArrFor(leg)[carIdx].riders[riderIdx];
-      if (r.resolvedId) state.addressChoice[r.resolvedId] = t.value;
-      saveState();
     }
   });
   container.addEventListener("click", e => {
@@ -1329,32 +1258,13 @@ function init() {
   attachTableEvents(document.getElementById("returnReview"));
 
   const rosterPanel = document.getElementById("rosterPanel");
-  rosterPanel.addEventListener("change", e => {
-    if (e.target.matches(".roster-address-input")) {
-      const id = e.target.dataset.id, val = e.target.value.trim();
-      if (val) state.addressOverrides[id] = val; else delete state.addressOverrides[id];
-      saveState(); renderAll();
-    } else if (e.target.matches(".roster-efficiency-input")) {
-      const id = e.target.dataset.id, val = Number(e.target.value);
-      if (val > 0) state.efficiencyByDriver[id] = val; else delete state.efficiencyByDriver[id];
-      saveState(); renderAll();
-    } else if (e.target.matches(".roster-fueltype-select")) {
-      const id = e.target.dataset.id, val = e.target.value;
-      const car = getCarInfo(id);
-      const isDefault = val === (car ? car.fuelType : "レギュラー");
-      if (!isDefault) state.fuelTypeOverrides[id] = val; else delete state.fuelTypeOverrides[id];
-      saveState(); renderAll();
-    }
-  });
-  rosterPanel.addEventListener("click", e => {
-    if (e.target.matches(".roster-reset-btn")) {
-      delete state.addressOverrides[e.target.dataset.id];
-      saveState(); renderAll();
-    } else if (e.target.matches(".roster-eff-reset-btn")) {
-      delete state.efficiencyByDriver[e.target.dataset.id];
-      delete state.fuelTypeOverrides[e.target.dataset.id];
-      saveState(); renderAll();
-    }
+  rosterPanel.addEventListener("input", editRoster);
+  rosterPanel.addEventListener("change", editRoster);
+  document.getElementById("rosterSaveBtn").addEventListener("click", saveRoster);
+  document.getElementById("rosterRevertBtn").addEventListener("click", () => {
+    rosterDraft = {};
+    renderRosterPanel();
+    updateRosterBar();
   });
 
   document.getElementById("modalOverlay").addEventListener("click", e => {
