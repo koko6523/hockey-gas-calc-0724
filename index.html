@@ -1055,7 +1055,9 @@ function renderLegResult(label, legResult, legKey) {
   const cars = legResult.cars.map((c, i) => {
     const name = personName(c.driverId);
     const route = c.orderedNames ? `<div class="route-order">リンク → ${c.orderedNames.map(n => escapeHtml(n) + " → ").join("")}${escapeHtml(name)}宅</div>` : "";
-    const insurance = c.insurance ? `<div class="route-order">内、保険代 ¥${Math.round(c.insurance).toLocaleString()}</div>` : "";
+    const perDay = INSURANCE ? `1日分¥${INSURANCE.feePerDay.toLocaleString()}` : "";
+    const share = INSURANCE && c.insurance < INSURANCE.feePerDay ? `${perDay}を行きと帰りで半分ずつ` : perDay;
+    const insurance = c.insurance ? `<div class="route-order">内、保険代 ¥${Math.round(c.insurance).toLocaleString()}<br>(${share})</div>` : "";
     return `<div class="leg-car">
       <div><strong>${escapeHtml(name)}さんの車</strong>
         <div class="route-order">${(c.distanceMeters / 1000).toFixed(1)} km・${c.efficiency} km/L・${escapeHtml(c.fuelType)}</div>${route}</div>
