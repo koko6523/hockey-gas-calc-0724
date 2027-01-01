@@ -78,6 +78,11 @@
   .leg-car { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding: 10px 0; font-size: .9rem; }
   .leg-car-right { text-align: right; white-space: nowrap; }
   .leg-summary { font-size: .85rem; margin: 6px 0 10px; }
+  .day-summary { border: 1px solid var(--border); border-radius: 11px; background: var(--soft); padding: 4px 12px; margin-bottom: 10px; }
+  .day-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: .9rem; }
+  .day-row + .day-row { border-top: 1px solid var(--border); }
+  .day-row small { display: block; font-size: .75rem; color: var(--muted); }
+  .day-row strong { white-space: nowrap; }
 
   details > summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
   .history-card { border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; margin-bottom: 10px; }
@@ -702,22 +707,7 @@ function computeSettlement(cars) {
   return { totalCost, fairShare, perCar, perPerson, balanceCheck };
 }
 
-function computeInsuranceShares(dateStr) {
-  const active = !!INSURANCE && !!dateStr && dateStr <= INSURANCE.endDate;
-  const drivesOutbound = active && state.outboundCars.some(c => c.driverId === INSURANCE.driverId);
-  const drivesReturn = active && state.returnCars.some(c => c.driverId === INSURANCE.driverId);
-  if (!drivesOutbound && !drivesReturn) return { outbound: 0, return: 0 };
-  if (drivesOutbound && drivesReturn) return { outbound: INSURANCE.feePerDay / 2, return: INSURANCE.feePerDay / 2 };
-  // 今回計算しない方の記録で、すでに保険代を入れていれば差し引く
-  const saved = (state.history.find(h => h.date === dateStr) || {}).legs || {};
-  const charged = (cars, leg) => cars.length === 0 && saved[leg] ? saved[leg].insurance : 0;
-  return {
-    outbound: drivesOutbound ? Math.max(0, INSURANCE.feePerDay - charged(state.returnCars, "return")) : 0,
-    return: drivesReturn ? Math.max(0, INSURANCE.feePerDay - charged(state.outboundCars, "outbound")) : 0,
-  };
-}
-
-async function computeOutboundResult(insuranceAmount) {
+async function computeOutboundResult() {
   if (state.outboundCars.length === 0) return null;
   try {
     const result = await directionsRoute({ origin: HOME_ORIGIN, destination: rinkAddress() });
@@ -726,12 +716,11 @@ async function computeOutboundResult(insuranceAmount) {
       const eff = getEfficiency(car.driverId);
       const fuelType = getFuelType(car.driverId);
       const pricePerLiter = getPriceForFuelType(fuelType);
-      const insurance = INSURANCE && car.driverId === INSURANCE.driverId ? insuranceAmount : 0;
-      const cost = computeCarCost(distanceMeters, eff, pricePerLiter) + insurance;
+      const cost = computeCarCost(distanceMeters, eff, pricePerLiter);
       const riderIds = car.riders
         .filter(r => r.resolvedId && getPerson(r.resolvedId) && getPerson(r.resolvedId).role === "player")
         .map(r => r.resolvedId);
-      return { driverId: car.driverId, driverPays: isPlayer(car.driverId), cost, riderIds, distanceMeters, efficiency: eff, fuelType, insurance };
+      return { driverId: car.driverId, driverPays: isPlayer(car.driverId), cost, riderIds, distanceMeters, efficiency: eff, fuelType };
     });
     return { distanceMeters, cars, settlement: computeSettlement(cars), rawResult: result };
   } catch (e) {
@@ -739,7 +728,7 @@ async function computeOutboundResult(insuranceAmount) {
   }
 }
 
-async function computeReturnResult(insuranceAmount) {
+async function computeReturnResult() {
   if (state.returnCars.length === 0) return null;
   const settled = await Promise.allSettled(state.returnCars.map(async car => {
     const driverAddr = resolveAddress(car.driverId);
@@ -760,12 +749,11 @@ async function computeReturnResult(insuranceAmount) {
     const eff = getEfficiency(car.driverId);
     const fuelType = getFuelType(car.driverId);
     const pricePerLiter = getPriceForFuelType(fuelType);
-    const insurance = INSURANCE && car.driverId === INSURANCE.driverId ? insuranceAmount : 0;
-    const cost = computeCarCost(distanceMeters, eff, pricePerLiter) + insurance;
+    const cost = computeCarCost(distanceMeters, eff, pricePerLiter);
     const riderIds = riderEntries
       .filter(r => getPerson(r.resolvedId) && getPerson(r.resolvedId).role === "player")
       .map(r => r.resolvedId);
-    return { driverId: car.driverId, driverPays: isPlayer(car.driverId), cost, riderIds, distanceMeters, efficiency: eff, fuelType, insurance, orderedNames, rawResult: result };
+    return { driverId: car.driverId, driverPays: isPlayer(car.driverId), cost, riderIds, distanceMeters, efficiency: eff, fuelType, orderedNames, rawResult: result };
   }));
 
   const cars = [];
@@ -1055,39 +1043,100 @@ function renderLegResult(label, legResult, legKey) {
   const cars = legResult.cars.map((c, i) => {
     const name = personName(c.driverId);
     const route = c.orderedNames ? `<div class="route-order">リンク → ${c.orderedNames.map(n => escapeHtml(n) + " → ").join("")}${escapeHtml(name)}宅</div>` : "";
-    const perDay = INSURANCE ? `1日分¥${INSURANCE.feePerDay.toLocaleString()}` : "";
-    const share = INSURANCE && c.insurance < INSURANCE.feePerDay ? `${perDay}を行きと帰りで半分ずつ` : perDay;
-    const insurance = c.insurance ? `<div class="route-order">内、保険代 ¥${Math.round(c.insurance).toLocaleString()}<br>(${share})</div>` : "";
     return `<div class="leg-car">
       <div><strong>${escapeHtml(name)}さんの車</strong>
         <div class="route-order">${(c.distanceMeters / 1000).toFixed(1)} km・${c.efficiency} km/L・${escapeHtml(c.fuelType)}</div>${route}</div>
-      <div class="leg-car-right"><strong>¥${Math.round(c.cost).toLocaleString()}</strong>${insurance}
+      <div class="leg-car-right"><strong>¥${Math.round(c.cost).toLocaleString()}</strong>
         <div><button type="button" class="small secondary map-btn" data-leg="${legKey}" data-car-idx="${i}">地図</button></div></div>
     </div>`;
   }).join("");
   const entries = Object.entries(legResult.settlement.perPerson).map(([id, amount]) => ({ name: personName(id), amount }));
   return `${cars}
-    <p class="leg-summary">合計 ¥${Math.round(legResult.settlement.totalCost).toLocaleString()} ÷ ${entries.length}人 = 一人 ¥${Math.round(legResult.settlement.fairShare).toLocaleString()}</p>
+    <p class="leg-summary">ガソリン代 ¥${Math.round(legResult.settlement.totalCost).toLocaleString()} ÷ ${entries.length}人 = 一人 ¥${Math.round(legResult.settlement.fairShare).toLocaleString()}</p>
     ${moneyGroups(entries)}`;
 }
 
+// ===================== 1日分のまとめ =====================
+function legData(res) {
+  if (!res) return null;
+  const payers = new Set();
+  res.cars.forEach(c => {
+    if (c.driverPays) payers.add(c.driverId);
+    c.riderIds.forEach(id => payers.add(id));
+  });
+  return {
+    total: Math.round(res.settlement.totalCost),
+    insurance: 0, // 以前の記録では、ここに金額に含めた保険代が入っている
+    insured: !!INSURANCE && res.cars.some(c => c.driverId === INSURANCE.driverId),
+    payers: Array.from(payers, personName),
+    perPerson: Object.entries(res.settlement.perPerson).map(([id, amount]) => ({ name: personName(id), amount })),
+  };
+}
+// 保険は1日1回の契約。その日に乗ったプレイヤー全員で1回だけ割る
+function dayInsurance(legs, date) {
+  const list = Object.values(legs).filter(Boolean);
+  if (!INSURANCE || !date || date > INSURANCE.endDate || !list.some(l => l.insured || l.insurance > 0)) return null;
+  const fee = INSURANCE.feePerDay - list.reduce((sum, l) => sum + (l.insurance || 0), 0);
+  if (fee <= 0) return null;
+  const payers = new Set();
+  list.forEach(l => (l.payers || l.perPerson.map(p => p.name)).forEach(n => payers.add(n)));
+  const driver = personName(INSURANCE.driverId);
+  const amounts = {};
+  payers.forEach(n => { amounts[n] = -fee / payers.size; });
+  amounts[driver] = (amounts[driver] || 0) + fee;
+  return { fee, driver, count: payers.size, perPerson: Object.entries(amounts).map(([name, amount]) => ({ name, amount })) };
+}
+// 今回の結果に、同じ日に前に計算した片道を合わせる
+function currentDay() {
+  const date = document.getElementById("dateInput").value;
+  const { outbound, return: ret } = state.results;
+  const failed = !!(outbound && outbound.error) || !!(ret && ret.errors.length);
+  // 失敗した車があるときは、前の記録を混ぜない
+  const before = failed ? {} : (state.history.find(h => h.date === date) || {}).legs || {};
+  const now = { outbound: outbound && !outbound.error ? legData(outbound) : null, return: legData(ret) };
+  const legs = { outbound: now.outbound || before.outbound || null, return: now.return || before.return || null };
+  const insurance = dayInsurance(legs, date);
+  const totals = {};
+  const add = p => { totals[p.name] = (totals[p.name] || 0) + p.amount; };
+  Object.values(legs).filter(Boolean).forEach(leg => leg.perPerson.forEach(add));
+  if (insurance) insurance.perPerson.forEach(add);
+  const kept = [!now.outbound && legs.outbound && "行き", !now.return && legs.return && "帰り"].filter(Boolean);
+  return { date, legs, insurance, totals, failed, kept, computed: !!(now.outbound || now.return) };
+}
+// 保存した記録を「行き・帰り・保険代金」に分けて見せる(以前の記録は片道の金額に保険代が入っている)
+function recordParts(h) {
+  const legs = h.legs || {};
+  const inside = leg => Number(leg && leg.insurance) || 0;
+  return {
+    outbound: h.outboundTotal == null ? null : h.outboundTotal - inside(legs.outbound),
+    return: h.returnTotal == null ? null : h.returnTotal - inside(legs.return),
+    insurance: inside(legs.outbound) + inside(legs.return) + (Number(h.insurance && h.insurance.fee) || 0),
+  };
+}
+
 function renderCombined(outbound, ret) {
-  const outboundOk = outbound && !outbound.error;
-  const returnOk = ret && !ret.error;
   const failed = [];
   if (outbound && outbound.error) failed.push("行き " + outbound.error);
   if (ret && ret.errors) ret.errors.forEach(e => failed.push("帰り " + e));
   const alert = failed.length ? `<div class="alert">経路が取得できない車があります(${failed.map(escapeHtml).join(" / ")})。金額が不完全なので、履歴には保存していません。詳細設定で住所を直して、もう一度計算してください。</div>` : "";
-  if (!outboundOk && !returnOk) return alert || `<p class="empty-state">結果がありません。</p>`;
-  const ids = new Set();
-  if (outboundOk) Object.keys(outbound.settlement.perPerson).forEach(id => ids.add(id));
-  if (returnOk) Object.keys(ret.settlement.perPerson).forEach(id => ids.add(id));
-  const entries = Array.from(ids).map(id => {
-    const o = outboundOk ? (outbound.settlement.perPerson[id] || 0) : 0;
-    const r = returnOk ? (ret.settlement.perPerson[id] || 0) : 0;
-    return { name: personName(id), amount: o + r, sub: outboundOk && returnOk ? `行き ${formatSigned(o)}・帰り ${formatSigned(r)}` : "" };
+  const day = currentDay();
+  if (!day.computed) return alert || `<p class="empty-state">結果がありません。</p>`;
+  const yen = v => "¥" + Math.round(v).toLocaleString();
+  const row = (label, sub, amount) => `<div class="day-row"><span>${label}${sub ? `<small>${sub}</small>` : ""}</span><strong>${yen(amount)}</strong></div>`;
+  const { outbound: out, return: back } = day.legs;
+  const oldFee = (out ? out.insurance || 0 : 0) + (back ? back.insurance || 0 : 0);
+  const fee = oldFee + (day.insurance ? day.insurance.fee : 0);
+  const insuranceSub = day.insurance ? escapeHtml(`${day.insurance.driver}さんの車・${day.insurance.count}人で割る・一人 ${yen(day.insurance.fee / day.insurance.count)}`) : "";
+  const summary = `<div class="day-summary">${out ? row("行きのガソリン代", "", out.total - (out.insurance || 0)) : ""}${back ? row("帰りのガソリン代", "", back.total - (back.insurance || 0)) : ""}${fee ? row("保険代金", insuranceSub, fee) : ""}</div>`;
+  const find = (part, name) => part && (part.perPerson.find(p => p.name === name) || {}).amount;
+  const entries = Object.entries(day.totals).map(([name, amount]) => {
+    const parts = [["行き", out], ["帰り", back], ["保険", day.insurance]]
+      .map(([label, part]) => [label, find(part, name)]).filter(([, v]) => v !== undefined && v !== null);
+    const sub = parts.length > 1 || (parts[0] && parts[0][0] === "保険") ? parts.map(([label, v]) => `${label} ${formatSigned(v)}`).join("・") : "";
+    return { name, amount, sub };
   });
-  return alert + moneyGroups(entries);
+  const note = day.kept.length ? `<p class="hint">前に計算した${day.kept.join("・")}の分も含めた、この日の合計です。</p>` : "";
+  return alert + summary + moneyGroups(entries) + note;
 }
 
 function renderResults() {
@@ -1128,36 +1177,24 @@ function saveHistoryRecord() {
   if (!outbound && !ret) return;
   // 失敗した車がある結果は、人と金額が欠けるので保存しない
   if ((state.results.outbound && state.results.outbound.error) || (ret && ret.errors.length)) return;
-  const legData = res => res && {
-    total: Math.round(res.settlement.totalCost),
-    insurance: res.cars.reduce((sum, c) => sum + c.insurance, 0),
-    perPerson: Object.entries(res.settlement.perPerson).map(([id, amount]) => ({ name: personName(id), amount })),
-  };
-  const before = (state.history.find(h => h.date === date) || {}).legs || {};
-  const legs = {
-    outbound: legData(outbound) || before.outbound || null,
-    return: legData(ret) || before.return || null,
-  };
-  const totals = {};
-  Object.values(legs).filter(Boolean).forEach(leg => leg.perPerson.forEach(p => { totals[p.name] = (totals[p.name] || 0) + p.amount; }));
-  const outboundTotal = legs.outbound ? legs.outbound.total : null;
-  const returnTotal = legs.return ? legs.return.total : null;
+  const day = currentDay();
+  const outboundTotal = day.legs.outbound ? day.legs.outbound.total : null;
+  const returnTotal = day.legs.return ? day.legs.return.total : null;
   const record = {
     date,
     rink: state.selectedRink,
     prices: Object.assign({}, state.prices),
     outboundTotal, returnTotal,
-    combinedTotal: (outboundTotal || 0) + (returnTotal || 0),
-    perPerson: Object.entries(totals).map(([name, amount]) => ({ name, amount: Math.round(amount) })),
-    legs,
+    insurance: day.insurance,
+    combinedTotal: (outboundTotal || 0) + (returnTotal || 0) + (day.insurance ? day.insurance.fee : 0),
+    perPerson: Object.entries(day.totals).map(([name, amount]) => ({ name, amount: Math.round(amount) })),
+    legs: day.legs,
     savedAt: Date.now(),
   };
   const idx = state.history.findIndex(h => h.date === date);
   if (idx >= 0) state.history[idx] = record; else state.history.push(record);
   saveState();
   renderHistory();
-  const kept = [!outbound && legs.outbound && "行き", !ret && legs.return && "帰り"].filter(Boolean);
-  if (kept.length) document.getElementById("combinedResult").innerHTML += `<p class="hint">上の金額は今回計算した分だけです。前に計算した${kept.join("・")}の分と合わせた金額は、下の「日付ごとの記録」で確認してください。</p>`;
 }
 
 function computeHistoryTotals() {
@@ -1192,12 +1229,13 @@ function renderHistory() {
   container.innerHTML = sorted.map(h => {
     const open = state.historyOpenDate === h.date;
     const date = escapeHtml(h.date);
+    const parts = recordParts(h);
     return `<div class="history-card">
       <div class="history-card-header">
         <div><strong>${date}</strong> <span class="hint">${escapeHtml(h.rink || "")}</span></div>
         <div class="history-card-total">${yen(h.combinedTotal)}</div>
       </div>
-      <p class="hint">行き ${yen(h.outboundTotal)} ／ 帰り ${yen(h.returnTotal)}</p>
+      <p class="hint">行き ${yen(parts.outbound)} ／ 帰り ${yen(parts.return)}${parts.insurance ? ` ／ 保険代金 ${yen(parts.insurance)}` : ""}</p>
       <div class="actions">
         <button type="button" class="small secondary history-detail-btn" data-date="${date}">${open ? "内訳を閉じる" : "内訳を見る"}</button>
         ${state.historyDeleteArmed === h.date
@@ -1216,7 +1254,7 @@ function isRecord(h) {
   const amount = v => v == null || Number.isFinite(v);
   return !!h && /^\d{4}-\d{2}-\d{2}$/.test(h.date) && Array.isArray(h.perPerson) &&
     h.perPerson.every(p => p && typeof p.name === "string" && Number.isFinite(p.amount)) &&
-    [h.outboundTotal, h.returnTotal, h.combinedTotal].every(amount);
+    [h.outboundTotal, h.returnTotal, h.combinedTotal, h.insurance && h.insurance.fee].every(amount);
 }
 function cleanShared(shared) {
   const out = {};
@@ -1238,8 +1276,11 @@ function historyCsv() {
   Object.entries(computeHistoryTotals()).sort((a, b) => a[1] - b[1]).forEach(([name, amount]) => rows.push(money(name, amount)));
   rows.push([], ["日付ごとの精算"], ["日付", "リンク", "名前", "支払う(円)", "受け取る(円)"]);
   records.forEach(h => h.perPerson.forEach(p => rows.push([h.date, h.rink, ...money(p.name, p.amount)])));
-  rows.push([], ["ガソリン代と単価"], ["日付", "リンク", "行き合計", "帰り合計", "合計", ...FUEL_TYPES.map(t => t + "単価")]);
-  records.forEach(h => rows.push([h.date, h.rink, h.outboundTotal, h.returnTotal, h.combinedTotal, ...FUEL_TYPES.map(t => (h.prices || {})[t])]));
+  rows.push([], ["ガソリン代と単価"], ["日付", "リンク", "行きガソリン代", "帰りガソリン代", "保険代金", "合計", ...FUEL_TYPES.map(t => t + "単価")]);
+  records.forEach(h => {
+    const parts = recordParts(h);
+    rows.push([h.date, h.rink, parts.outbound, parts.return, parts.insurance, h.combinedTotal, ...FUEL_TYPES.map(t => (h.prices || {})[t])]);
+  });
   return "\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n");
 }
 function backupJson() {
@@ -1286,12 +1327,7 @@ async function handleCalculate() {
   calcBtn.textContent = "計算中...";
   try {
     await syncShared(); // 他の人が更新した単価や住所を反映してから計算する
-    const dateStr = document.getElementById("dateInput").value;
-    const insuranceShares = computeInsuranceShares(dateStr);
-    const [outboundResult, returnResult] = await Promise.all([
-      computeOutboundResult(insuranceShares.outbound),
-      computeReturnResult(insuranceShares.return),
-    ]);
+    const [outboundResult, returnResult] = await Promise.all([computeOutboundResult(), computeReturnResult()]);
     state.results = { outbound: outboundResult, return: returnResult };
     renderResults();
     saveHistoryRecord();
