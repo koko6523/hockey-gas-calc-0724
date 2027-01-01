@@ -116,7 +116,7 @@
     </form>
     <details style="margin-top:20px;">
       <summary>初回設定(管理者だけ)</summary>
-      <p class="hint">上の欄に決めた番号(6桁以上、8桁以上がおすすめ)を入れ、下にもう一度入れて、名簿ファイル(roster.json)を選びます。</p>
+      <p class="hint">上の欄に決めた番号(6桁以上、8桁以上がおすすめ)を入れ、下にもう一度入れて、名簿ファイル(roster.json)か控えファイルを選びます。</p>
       <input type="password" id="passcodeConfirm" inputmode="numeric" autocomplete="new-password" aria-label="番号(確認)" placeholder="番号(確認)" style="width:100%;">
       <p><input type="file" id="setupFile" accept=".json,application/json"></p>
       <button type="button" id="setupBtn" class="secondary">この番号で使い始める</button>
@@ -178,6 +178,19 @@
     <details><summary>日付ごとの記録(内訳・削除)</summary>
       <p class="hint">計算すると、その日付の記録が自動で保存されます(同じ日付は上書き)。</p>
       <div id="historyPanel"></div>
+    </details>
+    <h3>記録を手元に残す</h3>
+    <p class="hint">アプリがこわれても見られるように、ときどき保存してください。</p>
+    <div class="actions">
+      <button type="button" id="csvBtn" class="secondary">表で保存(Excelなどで見る)</button>
+      <button type="button" id="backupBtn" class="secondary">控えを保存(元に戻す用)</button>
+    </div>
+    <p class="hint">控えには名簿と最寄り駅も入るので、グループLINEには送らないでください。</p>
+    <p class="status" id="backupStatus" role="status"></p>
+    <details>
+      <summary>控えから記録を戻す</summary>
+      <p class="hint">消えた日付の記録だけを足します。今ある記録は変わりません。アプリのデータが全部消えたときは、最初の画面の「初回設定」で控えファイルを選ぶと、名簿ごと戻せます。</p>
+      <input type="file" id="restoreFile" accept=".json,application/json" aria-label="控えファイル">
     </details>
   </div>
 
@@ -242,6 +255,7 @@ const RINKS = [
   "BIGBOX東大和スケートセンター",
   "埼玉アイスアリーナ",
   "江戸川スポーツランド",
+  "横浜銀行アイスアリーナ",
 ];
 const NO_CAR = "無し";
 // 地図に聞くときの住所。名前だと見つからない・別の場所になるリンクがあるため
@@ -252,6 +266,7 @@ const RINK_ADDRESSES = {
   "BIGBOX東大和スケートセンター": "東京都東大和市桜が丘1-1330-19",
   "埼玉アイスアリーナ": "埼玉県上尾市日の出4-386",
   "江戸川スポーツランド": "東京都江戸川区東篠崎1-8-1",
+  "横浜銀行アイスアリーナ": "神奈川県横浜市神奈川区広台太田町1-1",
 };
 const MAP_ERRORS = {
   NOT_FOUND: "住所が地図で見つかりません",
@@ -386,7 +401,9 @@ function syncShared() {
       const sent = sharedSnapshot();
       const merged = await runTransaction(firestoreDb, async tx => {
         const snap = await tx.get(roomRef);
-        const remote = snap.exists() ? snap.data() : {};
+        // クラウド側が消えた・こわれたときに、この端末の記録まで空にしない
+        if (!snap.exists() || !snap.data().roster) throw new Error("cloud-data-missing");
+        const remote = snap.data();
         const next = mergeShared(syncBase, sent, remote);
         const changed = Object.keys(next).some(k => stableJson(next[k]) !== stableJson(remote[k]));
         if (changed) tx.set(roomRef, Object.assign({}, remote, next, { updatedAt: Date.now() }));
@@ -400,7 +417,9 @@ function syncShared() {
     } catch (e) {
       lastSyncOk = false;
       console.error("Firestore sync failed", e);
-      setSyncStatus("共有データ: 同期に失敗しました(ネット接続を確認してください。変更はこの端末に保存され、次回の同期で反映されます)");
+      setSyncStatus(e.message === "cloud-data-missing"
+        ? "共有データが見つかりません。この端末の記録は残っています。下の「記録を手元に残す」で保存してください。"
+        : "共有データ: 同期に失敗しました(ネット接続を確認してください。変更はこの端末に保存され、次回の同期で反映されます)");
     }
   });
   return syncQueue;
@@ -456,7 +475,9 @@ function getPriceForFuelType(fuelType) {
 }
 
 // ===================== ログインと名簿 =====================
+let rosterData = null; // 控えファイルに入れるため、読み込んだ名簿をそのまま持つ
 function applyRoster(r) {
+  rosterData = r;
   PLAYERS = r.players;
   MANAGERS = r.managers;
   DRIVER_FUEL_INFO = r.fuel || {};
@@ -509,10 +530,13 @@ async function handleLogin(event) {
     showApp(false, errorMessage(e));
   }
 }
+// 名簿ファイルと控えファイルのどちらも読める
 async function readRosterFile(file) {
   const data = JSON.parse(await file.text());
-  if (!Array.isArray(data.players) || !data.players.length || !Array.isArray(data.managers)) throw new Error("名簿の形式が違います");
-  return data;
+  const backup = data.type === BACKUP_TYPE;
+  const roster = backup ? data.roster : data;
+  if (!roster || !Array.isArray(roster.players) || !roster.players.length || !Array.isArray(roster.managers)) throw new Error("名簿の形式が違います");
+  return { roster, shared: backup ? cleanShared(data.shared) : {} };
 }
 async function handleSetup() {
   const code = readCode("passcode");
@@ -521,11 +545,14 @@ async function handleSetup() {
   if (code !== readCode("passcodeConfirm")) return showApp(false, "確認の番号が一致しません。");
   if (!file) return showApp(false, "名簿ファイル(roster.json)を選んでください。");
   try {
-    const roster = await readRosterFile(file);
+    const { roster, shared } = await readRosterFile(file);
     const key = await roomKey(code);
     const ref = doc(firestoreDb, "rooms", key);
     if ((await getDoc(ref)).exists()) return showApp(false, "この番号は設定済みです。「開く」を押してください。");
-    await setDoc(ref, { roster, updatedAt: Date.now() });
+    await setDoc(ref, Object.assign({}, shared, { roster, updatedAt: Date.now() }));
+    // この端末に残っている記録は、作り直した保存場所にも送る
+    syncBase = { prices: Object.assign({}, DEFAULT_PRICES) };
+    persistLocal("syncBase", syncBase);
     await openRoom(key);
     document.getElementById("passcode").value = "";
     document.getElementById("passcodeConfirm").value = "";
@@ -1181,6 +1208,67 @@ function renderHistory() {
   }).join("");
 }
 
+// ===================== 記録の保存(ファイル) =====================
+const BACKUP_TYPE = "hockey-gas-backup";
+function isRecord(h) {
+  const amount = v => v == null || Number.isFinite(v);
+  return !!h && /^\d{4}-\d{2}-\d{2}$/.test(h.date) && Array.isArray(h.perPerson) &&
+    h.perPerson.every(p => p && typeof p.name === "string" && Number.isFinite(p.amount)) &&
+    [h.outboundTotal, h.returnTotal, h.combinedTotal].every(amount);
+}
+function cleanShared(shared) {
+  const out = {};
+  SHARED_MAP_KEYS.forEach(k => { out[k] = (shared && shared[k]) || {}; });
+  out.history = ((shared && shared.history) || []).filter(isRecord);
+  out.customPeople = ((shared && shared.customPeople) || []).filter(p => p && p.id && p.name);
+  return out;
+}
+// Excelなどで開ける表。アプリが無くても読める
+function historyCsv() {
+  const cell = v => {
+    let s = String(v ?? "");
+    if (/^[=+\-@]/.test(s)) s = "'" + s; // 表計算ソフトに数式とみなされないようにする
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const money = (name, amount) => [name, amount < 0 ? Math.round(-amount) : "", amount >= 0 ? Math.round(amount) : ""];
+  const records = [...state.history].sort((a, b) => a.date.localeCompare(b.date));
+  const rows = [["これまでの合計"], ["名前", "支払う(円)", "受け取る(円)"]];
+  Object.entries(computeHistoryTotals()).sort((a, b) => a[1] - b[1]).forEach(([name, amount]) => rows.push(money(name, amount)));
+  rows.push([], ["日付ごとの精算"], ["日付", "リンク", "名前", "支払う(円)", "受け取る(円)"]);
+  records.forEach(h => h.perPerson.forEach(p => rows.push([h.date, h.rink, ...money(p.name, p.amount)])));
+  rows.push([], ["ガソリン代と単価"], ["日付", "リンク", "行き合計", "帰り合計", "合計", ...FUEL_TYPES.map(t => t + "単価")]);
+  records.forEach(h => rows.push([h.date, h.rink, h.outboundTotal, h.returnTotal, h.combinedTotal, ...FUEL_TYPES.map(t => (h.prices || {})[t])]));
+  return "\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n");
+}
+function backupJson() {
+  return JSON.stringify({ type: BACKUP_TYPE, savedAt: new Date().toISOString(), roster: rosterData, shared: sharedSnapshot() }, null, 1);
+}
+function setBackupStatus(text) { document.getElementById("backupStatus").textContent = text; }
+function downloadFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  setBackupStatus(`「${name}」を保存しました。「ダウンロード」の中を確認してください。`);
+}
+// 控えにあって今は無い日付だけを足す。今ある記録は書き換えない
+async function restoreHistory(file) {
+  const data = JSON.parse(await file.text());
+  if (data.type !== BACKUP_TYPE) throw new Error("このアプリの控えファイルではありません");
+  await syncShared(); // 他の端末の記録を先に読み込む
+  if (!lastSyncOk) throw new Error("ネット接続を確認してから、もう一度選んでください");
+  const dates = new Set(state.history.map(h => h.date));
+  const added = cleanShared(data.shared).history.filter(h => !dates.has(h.date));
+  state.history.push(...added);
+  saveState();
+  renderHistory();
+  return added.length;
+}
+
 // ===================== 計算実行 =====================
 async function handleCalculate() {
   const calcBtn = document.getElementById("calcBtn");
@@ -1385,6 +1473,25 @@ function init() {
     }
   });
 
+  document.getElementById("csvBtn").addEventListener("click", () => {
+    if (!state.history.length) return setBackupStatus("まだ記録がありません。");
+    downloadFile(`ガソリン代の記録_${todayString()}.csv`, historyCsv(), "text/csv");
+  });
+  document.getElementById("backupBtn").addEventListener("click", () => {
+    downloadFile(`ガソリン代の控え_${todayString()}.json`, backupJson(), "application/json");
+  });
+  document.getElementById("restoreFile").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const count = await restoreHistory(file);
+      setBackupStatus(count ? `${count}日分の記録を戻しました。` : "戻す記録はありませんでした(すべて残っています)。");
+    } catch (err) {
+      setBackupStatus("戻せませんでした: " + err.message);
+    }
+    e.target.value = "";
+  });
+
   document.getElementById("loginForm").addEventListener("submit", handleLogin);
   document.getElementById("setupBtn").addEventListener("click", handleSetup);
   document.getElementById("logoutBtn").addEventListener("click", async () => {
@@ -1396,9 +1503,9 @@ function init() {
   document.getElementById("rosterFile").addEventListener("change", async e => {
     const status = document.getElementById("rosterFileStatus");
     try {
-      const data = await readRosterFile(e.target.files[0]);
-      await updateDoc(roomRef, { roster: data });
-      applyRoster(data);
+      const { roster } = await readRosterFile(e.target.files[0]);
+      await updateDoc(roomRef, { roster });
+      applyRoster(roster);
       renderAll();
       status.textContent = "名簿を差し替えました。";
     } catch (err) {
